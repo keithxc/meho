@@ -2,11 +2,14 @@ package com.keithxc.meho.ui
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -19,6 +22,7 @@ class MainActivity : Activity(), MehoWorkspaceView.Callbacks {
     private lateinit var controller: MehoController
     private lateinit var theme: MehoTheme
     private lateinit var workspace: MehoWorkspaceView
+    private var vpnPrepStartedAtMs: Long = 0L
 
     private val controllerListener: () -> Unit = {
         workspace.render()
@@ -80,12 +84,21 @@ class MainActivity : Activity(), MehoWorkspaceView.Callbacks {
             controller.stopVpnService()
             return
         }
-        requestNotificationsPermissionIfNeeded()
         val prep = VpnService.prepare(this)
         if (prep != null) {
+            vpnPrepStartedAtMs = SystemClock.elapsedRealtime()
             startActivityForResult(prep, REQ_VPN_PERMISSION)
         } else {
             controller.startVpnService()
+            requestNotificationsPermissionIfNeeded()
+        }
+    }
+
+    override fun onOpenVpnSettings() {
+        runCatching {
+            startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
+        }.onFailure {
+            runCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
         }
     }
 
@@ -116,10 +129,27 @@ class MainActivity : Activity(), MehoWorkspaceView.Callbacks {
         when (requestCode) {
             REQ_VPN_PERMISSION -> {
                 if (resultCode == RESULT_OK) {
+                    controller.errorBanner = null
                     controller.startVpnService()
+                    requestNotificationsPermissionIfNeeded()
                 } else {
-                    controller.errorBanner = "VPN permission declined"
-                    workspace.render()
+                    val elapsed = SystemClock.elapsedRealtime() - vpnPrepStartedAtMs
+                    if (elapsed < 600L) {
+                        controller.errorBanner = "Another app's Always-On VPN is blocking Meho — disable it in VPN Settings"
+                        workspace.render()
+                        AlertDialog.Builder(this)
+                            .setTitle("VPN Permission Blocked")
+                            .setMessage(
+                                "Android did not show the VPN prompt because another app (e.g. Tailscale) currently has \"Always-on VPN\" enabled.\n\n" +
+                                    "Turn off \"Always-on VPN\" for that app in system VPN Settings, then return and tap Connect."
+                            )
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Open VPN Settings") { _, _ -> onOpenVpnSettings() }
+                            .show()
+                    } else {
+                        controller.errorBanner = "VPN permission declined — tap VPN Settings or retry"
+                        workspace.render()
+                    }
                 }
             }
 

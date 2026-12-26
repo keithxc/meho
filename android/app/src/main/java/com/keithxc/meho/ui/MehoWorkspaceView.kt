@@ -36,6 +36,7 @@ class MehoWorkspaceView(
         fun onEditVless(node: EditableVLESSNode)
         fun onEditTailscale()
         fun onImportYamlFile()
+        fun onOpenVpnSettings()
     }
 
     private val topBarHolder = LinearLayout(ctx)
@@ -393,11 +394,14 @@ class MehoWorkspaceView(
         val priv = controller.privacy
 
         controller.errorBanner?.let { err ->
+            val actionLabel = if (err.contains("VPN", ignoreCase = true)) "Settings" else null
             bannerContainer.addView(
                 buildBannerRow(
                     MehoUiHelpers.smallIcon(ctx, theme, MehoIcon.ALERT_TRIANGLE, 14f, theme.crimson),
                     priv.text(err),
-                    theme.crimson
+                    theme.crimson,
+                    actionText = actionLabel,
+                    onAction = if (actionLabel != null) callbacks::onOpenVpnSettings else null
                 ) { controller.errorBanner = null; render() }
             )
             bannerContainer.addView(theme.makeHairline(ctx))
@@ -446,7 +450,14 @@ class MehoWorkspaceView(
         }
     }
 
-    private fun buildBannerRow(leading: View, text: String, textColor: Int, onDismiss: () -> Unit): LinearLayout =
+    private fun buildBannerRow(
+        leading: View,
+        text: String,
+        textColor: Int,
+        actionText: String? = null,
+        onAction: (() -> Unit)? = null,
+        onDismiss: () -> Unit
+    ): LinearLayout =
         LinearLayout(ctx).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -461,6 +472,16 @@ class MehoWorkspaceView(
                     marginEnd = theme.dp(6f)
                 }
             })
+            if (actionText != null && onAction != null) {
+                addView(TextView(ctx).apply {
+                    this.text = actionText
+                    MehoTheme.sp(this, 11.5f)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(theme.accent)
+                    setPadding(theme.dp(6f), theme.dp(4f), theme.dp(6f), theme.dp(4f))
+                    setOnClickListener { onAction() }
+                })
+            }
             addView(MehoUiHelpers.iconButton(ctx, theme, MehoIcon.X, 13f, theme.secondary, 24f, 24f, contentDesc = "Dismiss", onClick = onDismiss))
         }
 
