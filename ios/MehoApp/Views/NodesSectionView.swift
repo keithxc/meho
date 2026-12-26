@@ -2,6 +2,7 @@ import SwiftUI
 
 struct NodesSectionView: View {
     @ObservedObject var controller: VPNController
+    @EnvironmentObject private var privacy: MehoPrivacyStore
 
     let onAddVLESS: () -> Void
     let onEditVLESS: (EditableVLESSNode) -> Void
@@ -24,7 +25,7 @@ struct NodesSectionView: View {
             // VLESS section
             MehoSectionHeader(
                 "VLESS · PROXY",
-                subtitle: proxyGroup.map { "\($0.type) · \($0.now ?? "-")" }
+                subtitle: proxyGroup.map { "\($0.type) · \(privacy.text($0.now ?? "-"))" }
             ) {
                 HStack(spacing: 16) {
                     Button("Ping All") {
@@ -71,7 +72,9 @@ struct NodesSectionView: View {
             // Tailscale / Headscale section
             MehoSectionHeader(
                 "TAILSCALE · TAILNET",
-                subtitle: controller.editableTailscaleNode.map { "\($0.hostname) · *.\($0.baseDomain)" }
+                subtitle: controller.editableTailscaleNode.map {
+                    "\($0.hostname) · \(privacy.domain("*.\($0.baseDomain)"))"
+                }
             ) {
                 HStack(spacing: 16) {
                     if let ts = controller.editableTailscaleNode {
@@ -115,11 +118,11 @@ struct NodesSectionView: View {
                         .frame(width: 7, height: 7)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(node.name)
+                        Text(privacy.text(node.name))
                             .font(.system(size: 15, weight: isSelected ? .medium : .regular))
                             .foregroundStyle(MehoTheme.ink)
                             .lineLimit(1)
-                        Text("\(node.server):\(node.port) · \(node.security.uppercased())")
+                        Text("\(privacy.endpoint(server: node.server, port: node.port)) · \(node.security.uppercased())")
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(MehoTheme.secondary)
                             .lineLimit(1)
@@ -160,11 +163,11 @@ struct NodesSectionView: View {
                         .frame(width: 7, height: 7)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(ts.controlURL.isEmpty ? "Official Tailscale Control Plane" : ts.controlURL)
+                        Text(ts.controlURL.isEmpty ? "Official Tailscale Control Plane" : privacy.url(ts.controlURL))
                             .font(.system(size: 14, design: .monospaced))
                             .foregroundStyle(MehoTheme.ink)
                             .lineLimit(1)
-                        Text(controller.tailscaleNote ?? (controller.isConnected ? "Connected inside single tunnel" : "Embedded tsnet ready"))
+                        Text(privacy.text(controller.tailscaleNote ?? (controller.isConnected ? "Connected inside single tunnel" : "Embedded tsnet ready")))
                             .font(.system(size: 12))
                             .foregroundStyle(MehoTheme.secondary)
                             .lineLimit(1)

@@ -15,6 +15,7 @@ enum LogLevelFilter: String, CaseIterable {
 
 struct InlineLogsConfigView: View {
     @ObservedObject var controller: VPNController
+    @EnvironmentObject private var privacy: MehoPrivacyStore
 
     @State private var logsExpanded = false
     @State private var configExpanded = false
@@ -33,7 +34,9 @@ struct InlineLogsConfigView: View {
             }
             guard levelOK else { return false }
             let q = logQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-            return q.isEmpty || entry.message.localizedCaseInsensitiveContains(q)
+            if q.isEmpty { return true }
+            let searchable = privacy.text(entry.message)
+            return searchable.localizedCaseInsensitiveContains(q)
         }
     }
 
@@ -45,9 +48,13 @@ struct InlineLogsConfigView: View {
                     logLevelPicker
 
                     Button("Copy") {
-                        let dump = filteredLogs.map { "[\($0.timestamp)] [\($0.level.uppercased())] \($0.message)" }.joined(separator: "\n")
+                        let dump = filteredLogs.map {
+                            "[\($0.timestamp)] [\($0.level.uppercased())] \(privacy.text($0.message))"
+                        }.joined(separator: "\n")
                         UIPasteboard.general.string = dump
-                        controller.noticeBanner = "Copied \(filteredLogs.count) log lines"
+                        controller.noticeBanner = privacy.isMasked
+                            ? "Copied \(filteredLogs.count) redacted log lines"
+                            : "Copied \(filteredLogs.count) log lines"
                     }
                     .font(.system(size: 12.5))
                     .foregroundStyle(MehoTheme.secondary)
@@ -97,7 +104,7 @@ struct InlineLogsConfigView: View {
                                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(levelColor(entry.level))
                                     .frame(width: 34, alignment: .leading)
-                                Text(entry.message)
+                                Text(privacy.text(entry.message))
                                     .font(.system(size: 11.5, design: .monospaced))
                                     .foregroundStyle(MehoTheme.ink.opacity(0.88))
                                     .textSelection(.enabled)
@@ -117,14 +124,25 @@ struct InlineLogsConfigView: View {
             ) {
                 HStack(spacing: 14) {
                     if configExpanded {
-                        Button(controller.isConnected ? "Save & Reload" : "Save") {
-                            Task { await controller.saveAndReload() }
+                        if privacy.isMasked {
+                            Button("Reveal to Edit") {
+                                withAnimation(.easeInOut(duration: 0.16)) {
+                                    privacy.reveal()
+                                }
+                            }
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(MehoTheme.accent)
+                            .buttonStyle(.plain)
+                        } else {
+                            Button(controller.isConnected ? "Save & Reload" : "Save") {
+                                Task { await controller.saveAndReload() }
+                            }
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(MehoTheme.accent)
+                            .buttonStyle(.plain)
                         }
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(MehoTheme.accent)
-                        .buttonStyle(.plain)
                     }
-                    Button(configExpanded ? "Hide" : "Edit") {
+                    Button(configExpanded ? "Hide" : (privacy.isMasked ? "Preview" : "Edit")) {
                         withAnimation(.easeInOut(duration: 0.16)) { configExpanded.toggle() }
                     }
                     .font(.system(size: 12.5, weight: .medium))
@@ -135,55 +153,78 @@ struct InlineLogsConfigView: View {
             MehoHairline()
 
             if configExpanded {
-                HStack(spacing: 12) {
-                    TextField("Subscription / clash_qr_server URL", text: $importURLText)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .font(.system(size: 13))
-                        .padding(.vertical, 11)
-
-                    Button(controller.isImportingURL ? "Fetching…" : "Fetch") {
-                        Task { await controller.importConfigFromURL(importURLText) }
+                if privacy.isMasked {
+                    HStack(spacing: 8) {
+                        LucideIconView(icon: .eyeOff, size: 14)
+                            .foregroundStyle(MehoTheme.secondary)
+                        Text("IPs, domains, ports & keys are masked. Tap Reveal to edit raw YAML.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(MehoTheme.secondary)
+                        Spacer()
                     }
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(MehoTheme.accent)
-                    .buttonStyle(.plain)
-                    .disabled(controller.isImportingURL || importURLText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .padding(.vertical, 10)
+                    MehoHairline()
 
-                    Button("Paste") {
-                        if let clip = UIPasteboard.general.string, !clip.isEmpty {
-                            controller.configText = clip
-                            controller.configDirty = true
-                            controller.syncParsedConfigState()
-                            controller.noticeBanner = "Pasted YAML — tap Save to apply"
+                    ScrollView {
+                        Text(privacy.yaml(controller.configText))
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(MehoTheme.ink.opacity(0.85))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 10)
+                    }
+                    .frame(minHeight: 220, maxHeight: 340)
+                    MehoHairline()
+                } else {
+                    HStack(spacing: 12) {
+                        TextField("Subscription / clash_qr_server URL", text: $importURLText)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .font(.system(size: 13))
+                            .padding(.vertical, 11)
+
+                        Button(controller.isImportingURL ? "Fetching…" : "Fetch") {
+                            Task { await controller.importConfigFromURL(importURLText) }
                         }
-                    }
-                    .font(.system(size: 13))
-                    .foregroundStyle(MehoTheme.secondary)
-                    .buttonStyle(.plain)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(MehoTheme.accent)
+                        .buttonStyle(.plain)
+                        .disabled(controller.isImportingURL || importURLText.trimmingCharacters(in: .whitespaces).isEmpty)
 
-                    Button("File") { showFileImporter = true }
+                        Button("Paste") {
+                            if let clip = UIPasteboard.general.string, !clip.isEmpty {
+                                controller.configText = clip
+                                controller.configDirty = true
+                                controller.syncParsedConfigState()
+                                controller.noticeBanner = "Pasted YAML — tap Save to apply"
+                            }
+                        }
                         .font(.system(size: 13))
                         .foregroundStyle(MehoTheme.secondary)
                         .buttonStyle(.plain)
-                }
-                MehoHairline()
 
-                TextEditor(text: Binding(
-                    get: { controller.configText },
-                    set: {
-                        controller.configText = $0
-                        controller.configDirty = true
+                        Button("File") { showFileImporter = true }
+                            .font(.system(size: 13))
+                            .foregroundStyle(MehoTheme.secondary)
+                            .buttonStyle(.plain)
                     }
-                ))
-                .scrollContentBackground(.hidden)
-                .font(.system(size: 12, design: .monospaced))
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .frame(minHeight: 300)
-                .padding(.vertical, 8)
-                MehoHairline()
+                    MehoHairline()
+
+                    TextEditor(text: Binding(
+                        get: { controller.configText },
+                        set: {
+                            controller.configText = $0
+                            controller.configDirty = true
+                        }
+                    ))
+                    .scrollContentBackground(.hidden)
+                    .font(.system(size: 12, design: .monospaced))
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .frame(minHeight: 300)
+                    .padding(.vertical, 8)
+                    MehoHairline()
+                }
             }
         }
         .fileImporter(

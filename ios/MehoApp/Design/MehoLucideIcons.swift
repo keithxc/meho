@@ -30,6 +30,8 @@ enum MehoIcon: String, CaseIterable {
     case arrowUp
     case arrowDown
     case lock
+    case eye
+    case eyeOff
 }
 
 struct LucideIconView: View {
@@ -288,6 +290,33 @@ private struct LucideIconShape: Shape {
             p.move(to: pt(8, 11)); p.addLine(to: pt(8, 7))
             p.addArc(center: pt(12, 7), radius: 4 * min(sx, sy), startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
             p.addLine(to: pt(16, 11))
+
+        case .eye:
+            p.move(to: pt(2, 12))
+            p.addCurve(to: pt(12, 5), control1: pt(4.6, 7.2), control2: pt(8, 5))
+            p.addCurve(to: pt(22, 12), control1: pt(16, 5), control2: pt(19.4, 7.2))
+            p.addCurve(to: pt(12, 19), control1: pt(19.4, 16.8), control2: pt(16, 19))
+            p.addCurve(to: pt(2, 12), control1: pt(8, 19), control2: pt(4.6, 16.8))
+            p.closeSubpath()
+            circle(12, 12, 3)
+
+        case .eyeOff:
+            p.move(to: pt(9.88, 5.24))
+            p.addCurve(to: pt(12, 5), control1: pt(10.56, 5.08), control2: pt(11.27, 5))
+            p.addCurve(to: pt(22, 12), control1: pt(16, 5), control2: pt(19.4, 7.2))
+            p.addCurve(to: pt(19.6, 15.6), control1: pt(21.4, 13.3), control2: pt(20.6, 14.5))
+            p.move(to: pt(14.12, 18.76))
+            p.addCurve(to: pt(12, 19), control1: pt(13.44, 18.92), control2: pt(12.73, 19))
+            p.addCurve(to: pt(2, 12), control1: pt(8, 19), control2: pt(4.6, 16.8))
+            p.addCurve(to: pt(6.6, 6.7), control1: pt(3.2, 9.8), control2: pt(4.8, 7.9))
+            p.addArc(
+                center: pt(12, 12),
+                radius: 3 * min(sx, sy),
+                startAngle: .degrees(45),
+                endAngle: .degrees(225),
+                clockwise: false
+            )
+            line(2, 2, 22, 22)
         }
 
         return p

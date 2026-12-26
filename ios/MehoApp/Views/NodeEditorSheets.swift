@@ -2,12 +2,17 @@ import SwiftUI
 
 struct VLESSEditorSheet: View {
     @ObservedObject var controller: VPNController
+    @EnvironmentObject private var privacy: MehoPrivacyStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var node: EditableVLESSNode
     @State private var uriInput = ""
     @State private var parseError: String?
     private let isEditingExisting: Bool
+
+    private var masksExistingFields: Bool {
+        isEditingExisting && privacy.isMasked
+    }
 
     init(controller: VPNController, existing: EditableVLESSNode?) {
         self.controller = controller
@@ -45,13 +50,19 @@ struct VLESSEditorSheet: View {
                 Section("Server & Identity") {
                     TextField("Node Name", text: $node.name)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Server IP or Domain", text: $node.server)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Port", value: $node.port, format: .number)
-                        .keyboardType(.numberPad)
-                    TextField("UUID", text: $node.uuid)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .font(.system(size: 12.5, design: .monospaced))
+                    if masksExistingFields {
+                        maskedFieldRow("Server", value: privacy.host(node.server))
+                        maskedFieldRow("Port", value: privacy.port(node.port))
+                        maskedFieldRow("UUID", value: privacy.secret(node.uuid))
+                    } else {
+                        TextField("Server IP or Domain", text: $node.server)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        TextField("Port", value: $node.port, format: .number)
+                            .keyboardType(.numberPad)
+                        TextField("UUID", text: $node.uuid)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .font(.system(size: 12.5, design: .monospaced))
+                    }
                 }
 
                 Section("REALITY / TLS") {
@@ -63,18 +74,27 @@ struct VLESSEditorSheet: View {
                     .pickerStyle(.segmented)
 
                     if node.security == "reality" || node.security == "tls" {
-                        TextField("SNI (e.g. swdist.apple.com)", text: $node.serverName)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        if masksExistingFields {
+                            maskedFieldRow("SNI", value: node.serverName.isEmpty ? "—" : privacy.domain(node.serverName))
+                        } else {
+                            TextField("SNI (e.g. swdist.apple.com)", text: $node.serverName)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        }
                         TextField("Fingerprint (chrome / safari)", text: $node.fingerprint)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
                     if node.security == "reality" {
-                        TextField("REALITY Public Key (pbk)", text: $node.publicKey)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .font(.system(size: 12, design: .monospaced))
-                        TextField("Short ID (sid)", text: $node.shortID)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .font(.system(size: 12, design: .monospaced))
+                        if masksExistingFields {
+                            maskedFieldRow("Public Key", value: node.publicKey.isEmpty ? "—" : privacy.secret(node.publicKey))
+                            maskedFieldRow("Short ID", value: node.shortID.isEmpty ? "—" : privacy.secret(node.shortID))
+                        } else {
+                            TextField("REALITY Public Key (pbk)", text: $node.publicKey)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .font(.system(size: 12, design: .monospaced))
+                            TextField("Short ID (sid)", text: $node.shortID)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .font(.system(size: 12, design: .monospaced))
+                        }
                         TextField("Flow (xtls-rprx-vision)", text: $node.flow)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                         Toggle("X25519MLKEM768 (Xray 26.9+)", isOn: $node.supportMLKEM768)
@@ -99,15 +119,20 @@ struct VLESSEditorSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            await controller.saveVLESSNode(node)
-                            dismiss()
+                    HStack(spacing: 8) {
+                        if isEditingExisting {
+                            MehoPrivacyToggleButton(compact: true)
                         }
+                        Button("Save") {
+                            Task {
+                                await controller.saveVLESSNode(node)
+                                dismiss()
+                            }
+                        }
+                        .disabled(node.name.trimmingCharacters(in: .whitespaces).isEmpty ||
+                                  node.server.trimmingCharacters(in: .whitespaces).isEmpty ||
+                                  node.uuid.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                    .disabled(node.name.trimmingCharacters(in: .whitespaces).isEmpty ||
-                              node.server.trimmingCharacters(in: .whitespaces).isEmpty ||
-                              node.uuid.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
@@ -129,6 +154,7 @@ struct VLESSEditorSheet: View {
 
 struct TailscaleEditorSheet: View {
     @ObservedObject var controller: VPNController
+    @EnvironmentObject private var privacy: MehoPrivacyStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var node: EditableTailscaleNode
@@ -143,8 +169,12 @@ struct TailscaleEditorSheet: View {
         NavigationStack {
             Form {
                 Section("Control Plane (Headscale / Tailscale)") {
-                    TextField("Control URL (blank = official, or https://hs.domain:8443)", text: $node.controlURL)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    if privacy.isMasked && !node.controlURL.isEmpty {
+                        maskedFieldRow("Control URL", value: privacy.url(node.controlURL))
+                    } else {
+                        TextField("Control URL (blank = official, or https://hs.domain:8443)", text: $node.controlURL)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    }
                     SecureField("Pre-auth Key (optional if state already saved)", text: $node.authKey)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
@@ -152,10 +182,18 @@ struct TailscaleEditorSheet: View {
                 Section("Node & MagicDNS") {
                     TextField("Device Hostname (e.g. pm6-meho)", text: $node.hostname)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("MagicDNS Base Domain (e.g. example.com)", text: $node.baseDomain)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Exit Node (optional)", text: $node.exitNode)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    if privacy.isMasked && !node.baseDomain.isEmpty {
+                        maskedFieldRow("MagicDNS Base", value: privacy.domain(node.baseDomain))
+                    } else {
+                        TextField("MagicDNS Base Domain (e.g. example.com)", text: $node.baseDomain)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+                    if privacy.isMasked && !node.exitNode.isEmpty {
+                        maskedFieldRow("Exit Node", value: privacy.host(node.exitNode))
+                    } else {
+                        TextField("Exit Node (optional)", text: $node.exitNode)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
                     Toggle("Accept Subnet Routes", isOn: $node.acceptRoutes)
                 }
 
@@ -172,10 +210,13 @@ struct TailscaleEditorSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            await controller.saveTailscaleNode(node)
-                            dismiss()
+                    HStack(spacing: 8) {
+                        MehoPrivacyToggleButton(compact: true)
+                        Button("Save") {
+                            Task {
+                                await controller.saveTailscaleNode(node)
+                                dismiss()
+                            }
                         }
                     }
                 }
@@ -188,5 +229,17 @@ struct TailscaleEditorSheet: View {
                 Text("Deletes stored tsnet node identity. Reconnect afterward to re-register.")
             }
         }
+    }
+}
+
+private func maskedFieldRow(_ label: String, value: String) -> some View {
+    HStack {
+        Text(label)
+            .foregroundStyle(MehoTheme.secondary)
+        Spacer(minLength: 12)
+        Text(value)
+            .font(.system(size: 13, design: .monospaced))
+            .foregroundStyle(MehoTheme.ink)
+            .lineLimit(1)
     }
 }

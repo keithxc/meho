@@ -5,6 +5,7 @@ import SwiftUI
 /// zero card boxes, zero multi-tab page switching.
 struct MehoHomeView: View {
     @ObservedObject var controller: VPNController
+    @EnvironmentObject private var privacy: MehoPrivacyStore
     @Environment(\.openURL) private var openURL
 
     @State private var editingVLESS: EditableVLESSNode?
@@ -70,6 +71,8 @@ struct MehoHomeView: View {
 
             modePicker
 
+            MehoPrivacyToggleButton()
+
             Button {
                 Task {
                     await controller.refreshAllLiveState()
@@ -94,7 +97,7 @@ struct MehoHomeView: View {
                 LucideIconView(icon: .alertTriangle, size: 15)
                     .foregroundStyle(MehoTheme.crimson)
                     .padding(.top, 2)
-                Text(err)
+                Text(privacy.text(err))
                     .font(.system(size: 13))
                     .foregroundStyle(MehoTheme.crimson)
                 Spacer()
@@ -110,7 +113,7 @@ struct MehoHomeView: View {
         if let notice = controller.noticeBanner {
             HStack(spacing: 10) {
                 Circle().fill(MehoTheme.accent).frame(width: 6, height: 6)
-                Text(notice)
+                Text(privacy.text(notice))
                     .font(.system(size: 13))
                     .foregroundStyle(MehoTheme.secondary)
                 Spacer()
@@ -129,7 +132,7 @@ struct MehoHomeView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Tailscale / Headscale Authorization Required")
                         .font(.system(size: 13, weight: .medium))
-                    Text(authURL)
+                    Text(privacy.url(authURL))
                         .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(MehoTheme.secondary)
                         .lineLimit(1)
