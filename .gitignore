@@ -1,0 +1,31 @@
+# macOS & Xcode
+.DS_Store
+*.xcodeproj/
+!ios/project.yml
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+*.ipa
+*.xcarchive
+*.dSYM
+*.mobileprovision
+
+# Build outputs (always kept under external mygit build root)
+build/
+dist/
+out/
+Frameworks/
+
+# Host-local signing / secrets (never commit)
+*.xcconfig.local
+.env
+.env.*
+local.env
+*.age
+config.yaml
+config.local.yaml
+
+# Go
+*.a
+*.h.gen
+go/vendor/

@@ -1,0 +1,4 @@
+module MihoCore {
+    header "miho_core.h"
+    export *
+}
