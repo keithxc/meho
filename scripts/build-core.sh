@@ -25,7 +25,12 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 export TMPDIR="$MYGIT_WORK_DIR/tmp"
 export TMP="$TMPDIR"
 export TEMP="$TMPDIR"
-export GOMODCACHE="$MYGIT_CACHE_DIR/go-mod-cache"
+SHARED_MODCACHE="$MYGIT_CHECKOUT_DIR/dev/macos-arm64/cache/go-mod-cache"
+if [[ -d "$SHARED_MODCACHE" ]]; then
+  export GOMODCACHE="$SHARED_MODCACHE"
+else
+  export GOMODCACHE="$MYGIT_CACHE_DIR/go-mod-cache"
+fi
 export GOCACHE="$MYGIT_CACHE_DIR/go-build-cache"
 export GOPATH="$MYGIT_CACHE_DIR/gopath"
 
