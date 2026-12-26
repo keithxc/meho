@@ -71,7 +71,7 @@ echo "Building Android libmehocore.so (Go $("$GO_BIN" version | awk '{print $3}'
   "$GO_BIN" build \
     -buildmode=c-shared \
     -trimpath \
-    -tags "$MEHO_GO_TAGS" \
+    -tags "${MEHO_GO_TAGS},cmfa" \
     -ldflags="-s -w -X github.com/metacubex/mihomo/constant.Version=$mihomo_ver" \
     -o "$OUT_SO" \
     .

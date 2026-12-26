@@ -90,10 +90,22 @@ func handleIPCJSON(raw string) string {
 	case "gc":
 		runtime.GC()
 		debug.FreeOSMemory()
-		return marshalJSON(map[string]any{"ok": true, "goMemoryBytes": statistic.DefaultManager.Memory()})
+		return marshalJSON(map[string]any{"ok": true, "goMemoryBytes": coreMemoryBytes()})
 	default:
 		return marshalError("unknown action: " + req.Action)
 	}
+}
+
+func coreMemoryBytes() uint64 {
+	if runtime.GOOS == "android" {
+		// On Android, Mihomo runs inside the app JVM process where /proc/self/statm RSS
+		// includes ART, Android framework libraries, and mmap'd .so pages (~240 MB).
+		// Report live Go core heap + stack footprint instead so the 50 MB gauge reflects Mihomo + tsnet.
+		var ms runtime.MemStats
+		runtime.ReadMemStats(&ms)
+		return ms.HeapInuse + ms.StackInuse
+	}
+	return statistic.DefaultManager.Memory()
 }
 
 func handleStatus() string {
@@ -124,7 +136,7 @@ func handleStatus() string {
 		UpTotal:          upTotal,
 		DownTotal:        downTotal,
 		ConnectionsCount: len(snap.Connections),
-		GoMemoryBytes:    statistic.DefaultManager.Memory(),
+		GoMemoryBytes:    coreMemoryBytes(),
 		TailscaleProxies: tsProxies,
 		TailscaleAuthURL: authURL,
 		TailscaleNote:    tsNote,

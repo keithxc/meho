@@ -22,6 +22,7 @@ Repository instructions for `meho` — a minimal **iOS / iPadOS / Android** VPN 
 - **Adaptive Chrome**: Keep root view free of `NavigationStack` so `MehoWindowMetricsReader` accurately handles iPadOS 26/27 floating/tiled traffic lights (`UIWindowSceneDragInteraction`) and iPhone Duo outer-cover lower-75% width reclaim.
 
 ### Android (`go/*_android.*` + `android/`)
+- **Non-Root Android Mode (`cmfa`)**: Always include `,cmfa` in `scripts/build-android-core.sh` `-tags` so Mihomo's `sing_tun` skips root-only `/data/system/packages.list` lookup and activates Android `VpnService` mode.
 - **16 KB Page Alignment**: Link `libmehocore.so` with `CGO_LDFLAGS="-Wl,-z,max-page-size=16384"` for Android 15+/API 37 compliance.
 - **Android API 30+ SELinux Netlink**: Keep `os.Setenv("FORCE_ANET", "1")` in `go/android_hooks_android.go` so Mihomo's `anet` and Tailscale `netmon` enumerate interfaces without blocked `RTM_GETLINK`.
 - **Double Anti-Loop Protection**: `MehoVpnService` MUST both call `builder.addDisallowedApplication(packageName)` AND bind `VpnService.protect(fd)` via `MehoCoreBridge.nativeBindVpnService(this)` into `dialer.DefaultSocketHook` and `netns.SetAndroidProtectFunc`.

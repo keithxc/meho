@@ -122,33 +122,39 @@ class MehoLogsYamlSection(
             }
         )
 
-        logsContainer.addView(MehoUiHelpers.sectionHeader(ctx, theme, "LIVE LOGS", filtered.size.toString(), trailing))
+        val logsHeader = MehoUiHelpers.sectionHeader(ctx, theme, "LIVE LOGS", filtered.size.toString(), trailing).apply {
+            setOnClickListener {
+                logsExpanded = !logsExpanded
+                renderLogs(force = true)
+            }
+        }
+        logsContainer.addView(logsHeader)
         logsContainer.addView(theme.makeHairline(ctx))
 
-        if (logsExpanded) {
-            val searchEdit = EditText(ctx).apply {
-                setText(logQuery)
-                hint = "Filter logs (Tailscale, DNS, VLESS...)"
-                setHintTextColor(theme.secondaryDim)
-                setTextColor(theme.ink)
-                MehoTheme.sp(this, 12f)
-                background = null
-                setPadding(0, theme.dp(6f), 0, theme.dp(6f))
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                addTextChangedListener(object : TextWatcher {
-                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                    override fun afterTextChanged(s: Editable?) {
-                        logQuery = s?.toString().orEmpty()
-                        renderLogs(force = true)
-                    }
-                })
-            }
-            logsContainer.addView(searchEdit)
-            logsContainer.addView(theme.makeHairline(ctx))
-        }
+        if (!logsExpanded) return
 
-        val slice = filtered.take(if (logsExpanded) 80 else 4)
+        val searchEdit = EditText(ctx).apply {
+            setText(logQuery)
+            hint = "Filter logs (Tailscale, DNS, VLESS...)"
+            setHintTextColor(theme.secondaryDim)
+            setTextColor(theme.ink)
+            MehoTheme.sp(this, 12f)
+            background = null
+            setPadding(0, theme.dp(6f), 0, theme.dp(6f))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    logQuery = s?.toString().orEmpty()
+                    renderLogs(force = true)
+                }
+            })
+        }
+        logsContainer.addView(searchEdit)
+        logsContainer.addView(theme.makeHairline(ctx))
+
+        val slice = filtered.take(80)
         if (slice.isEmpty()) {
             logsContainer.addView(TextView(ctx).apply {
                 text = if (controller.isConnected) {
@@ -201,7 +207,7 @@ class MehoLogsYamlSection(
                 addView(logList)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    if (logsExpanded) theme.dp(240f) else ViewGroup.LayoutParams.WRAP_CONTENT
+                    theme.dp(240f)
                 )
             }
             logsContainer.addView(scroller)
@@ -245,7 +251,13 @@ class MehoLogsYamlSection(
             )
         }
         val subtitle = if (controller.configDirty) "Unsaved" else "${lineCount}L"
-        yamlContainer.addView(MehoUiHelpers.sectionHeader(ctx, theme, "RAW YAML", subtitle, trailing))
+        val yamlHeader = MehoUiHelpers.sectionHeader(ctx, theme, "RAW YAML", subtitle, trailing).apply {
+            setOnClickListener {
+                configExpanded = !configExpanded
+                renderYaml(force = true)
+            }
+        }
+        yamlContainer.addView(yamlHeader)
         yamlContainer.addView(theme.makeHairline(ctx))
 
         if (!configExpanded) return

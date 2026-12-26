@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"github.com/metacubex/mihomo/component/dialer"
+	"github.com/metacubex/mihomo/dns"
 	"github.com/metacubex/tailscale/net/netns"
 )
 
@@ -19,6 +20,7 @@ func init() {
 	// Android SDK 30+ blocks Go net.Interfaces() netlink RTM_GETLINK via SELinux.
 	// Mihomo's anet fallback uses RTM_GETADDR + ioctl and powers both Mihomo and Tailscale netmon.
 	_ = os.Setenv("FORCE_ANET", "1")
+	dns.UpdateSystemDNS([]string{"223.5.5.5", "119.29.29.29"})
 
 	dialer.DefaultSocketHook = func(network, address string, conn syscall.RawConn) error {
 		return conn.Control(func(fd uintptr) {
