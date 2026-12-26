@@ -1,24 +1,64 @@
 # Meho
 
-Minimal native iOS/iPadOS VPN client wrapping the [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) Go core inside a single `NEPacketTunnelProvider`.
+Minimal native **iOS / iPadOS / Android** VPN client wrapping a shared [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) Go core inside each platform's single VPN slot (`NEPacketTunnelProvider` on Apple platforms, `VpnService` on Android).
 
-Designed for running **VLESS REALITY** (split-routed public proxy) and **self-hosted Tailscale / Headscale** (`type: tailscale` via embedded `tsnet` + `tailscale://` MagicDNS) simultaneously within iOS's single-VPN slot, distributed privately via Xcode or TestFlight Internal Testing.
+Designed for running **VLESS REALITY** (split-routed public proxy) and **self-hosted Tailscale / Headscale** (`type: tailscale` via embedded `tsnet` + `tailscale://` MagicDNS) simultaneously inside one tunnel.
 
-## Architecture
+## Highlights
 
-- **`go/` (`MehoCore.xcframework`)**: Cross-compiled `c-archive` static library embedding `mihomo v1.19.36` with `with_gvisor` and `ts_omit_*` Tailscale slimming tags. Normalizes Mihomo YAML for iOS PacketTunnel (`tun.file-descriptor`, `stack: gvisor`, `auto-route: false`, `auto-detect-interface: false`, `geo-auto-update: false`, App Group `state-dir`), caps Go memory via `debug.SetMemoryLimit`, and exposes a C99 JSON RPC bridge.
-- **`ios/MehoTunnel/`**: `NEPacketTunnelProvider` extension that configures IPv4/IPv6 TUN + DNS settings matching Mihomo's fake-ip range, passes a `dup()`ed utun file descriptor to `MehoCore`, forwards `NWPathMonitor` network transitions, and serves in-process IPC (`handleAppMessage`) including live `phys_footprint` diagnostics.
-- **`ios/MehoApp/`**: Responsive SwiftUI interface for iPadOS and iOS featuring Lucide icons, anchored option popovers, live traffic & 50 MB memory budget gauge, proxy/node selector + latency tests, YAML/URL/file import, a VLESS + Headscale Quick Setup generator, and live log tailing with Headscale auth URL detection.
+- **Shared Go Core (`go/`)**: Single Mihomo `v1.19.36` + embedded Tailscale `tsnet` codebase compiled into `MehoCore.xcframework` (iOS/iPadOS `arm64` device + simulator) and 16 KB-aligned `libmehocore.so` (Android `arm64-v8a` with JNI `VpnService.protect` + `FORCE_ANET=1`).
+- **Editorial Cardless UI**: Warm Paper (`#FAF8F3`) / Obsidian Dark (`#111114`) single-screen workspace with 0.5pt/0.5dp hairlines, Japanese high-density vertical rhythm, pure-icon 3-column telemetry (`↓` / `↑` / `⚙ ✨` + `/ 50 MB`), circular translucent glass power button (colorless OFF / emerald ON), Lucide Icons, and Silex-style concentric anchored option popovers.
+- **Privacy Masking by Default**: Nib-inspired presentation redactor hides IPv4/IPv6 addresses, domains, ports, URLs, UUIDs, and Tailscale/Headscale keys across rows, logs, copy output, Raw YAML previews, and node editors; automatically re-masks whenever the app moves to the background.
+- **Built-in Split-Routing Controls**: Offline `geoip.metadb` Country Direct switcher (`CN / HK / TW / JP / SG / US / TH / MY / Global`), 7 surgical YAML rule toggles (Tailscale Private Net, LAN Direct, Apple/iCloud Direct, China Apps Direct, Overseas Fast Proxy, Block Invalid Domains, Anti-DNS Leak), `vless://` URI parser, and Headscale/Tailscale node editor.
+- **Native System Controls**:
+  - **iOS / iPadOS**: Control Center VPN & Mode `ControlWidget`s, Home/Lock Screen `MehoDashboardWidget`, App Shortcuts, iPadOS 26/27 window traffic lights & drag bar, and iPhone Duo folded/unfolded adaptation.
+  - **Android**: Quick Settings Tile (`TileService`), Home Screen Dashboard Widget (`AppWidgetProvider`), foreground `specialUse` VPN service, and boot auto-reconnect receiver.
+- **Brand Icon (`design/icon/`)**: `M1` 45° golden tangent oil-meniscus hidden-`T` 9-dot icon in Light, Dark, Android Adaptive, and Monochrome variants.
+
+## Repository Layout
+
+| Path | Description |
+|------|-------------|
+| [`go/`](go/) | Shared Go Mihomo + `tsnet` core, C99 ABI (`capi.go`), and Android JNI/protect hooks (`android_hooks_android.go`, `android_jni_android.c`). |
+| [`include/`](include/) | C header and Clang module map for `MehoCore.xcframework`. |
+| [`ios/`](ios/) | SwiftUI app (`MehoApp`), `NEPacketTunnelProvider` (`MehoTunnel`), Widgets/Control Center (`MehoWidgets`), shared models/privacy/YAML editor (`Shared`), and XCTest suite (`MehoTests`). |
+| [`android/`](android/) | Native Kotlin Android app (`com.keithxc.meho`) with `MehoVpnService`, 1:1 UI parity (`ui/`), Quick Settings tile, Home Screen widget, and JVM unit tests. |
+| [`design/icon/`](design/icon/) | Canonical `M1` Light/Dark SVG icon sources. |
+| [`scripts/`](scripts/) | External-root build, test, install, and TestFlight scripts for Go, iOS/iPadOS, and Android. |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture, single-tunnel routing invariants, platform matrix, and provisioning notes. |
 
 ## Quick Start
 
-All build artifacts are written to the external mygit build root via `tools/build-paths.py`.
+All build intermediates, caches, frameworks, APKs, archives, and screenshots are written to the external build root resolved by `tools/build-paths.py` (never inside the repository).
+
+### iOS / iPadOS
 
 ```bash
-./scripts/build-core.sh --slices device
-MEHO_APPLE_TEAM=<TEAM_ID> MEHO_BUNDLE_PREFIX=<BUNDLE_PREFIX> MEHO_DEVICE=<UDID> ./scripts/install-pad.sh
+# Build MehoCore.xcframework (device + simulator)
+./scripts/build-core.sh
+
+# Build for Simulator or Device
+MEHO_APPLE_TEAM=<TEAM_ID> MEHO_BUNDLE_PREFIX=<PREFIX> ./scripts/build-ios.sh --target simulator
+MEHO_APPLE_TEAM=<TEAM_ID> MEHO_BUNDLE_PREFIX=<PREFIX> ./scripts/build-ios.sh --target device
+
+# Install on connected physical iPad / iPhone
+MEHO_APPLE_TEAM=<TEAM_ID> MEHO_BUNDLE_PREFIX=<PREFIX> MEHO_DEVICE=<UDID> ./scripts/install-pad.sh
+
+# Archive & upload to TestFlight Internal Testing
+MEHO_APPLE_TEAM=<TEAM_ID> MEHO_BUNDLE_PREFIX=<PREFIX> ./scripts/archive-testflight.sh --upload
+```
+
+### Android (`arm64-v8a`)
+
+```bash
+# Build Go core (libmehocore.so), run JVM unit tests, and assemble Debug APK
+./scripts/build-android.sh --task testDebugUnitTest
+./scripts/build-android.sh --skip-core --task assembleDebug
+
+# Install directly to a connected ADB device
+./scripts/build-android.sh --skip-core --task assembleDebug --install --serial <ADB_SERIAL>
 ```
 
 ## License
 
-GPL-3.0-or-later (compatible with `MetaCubeX/mihomo`). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+GPL-3.0-or-later (compatible with `MetaCubeX/mihomo`). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LUCIDE-LICENSE.txt](LUCIDE-LICENSE.txt).
