@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <script>try{var t=localStorage.getItem("keithmo_theme");if(t==="light"||t==="dark")document.querySelector('meta[name="color-scheme"]').content=t;}catch(e){}</script>
+  <meta name="theme-color" content="#FAF8F3" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111114" media="(prefers-color-scheme: dark)" />
+  <title>Meho — Minimal Native iOS, iPadOS &amp; Android VPN Client (Mihomo + Tailscale)</title>
+  <meta name="description" content="Minimal native iOS, iPadOS, and Android VPN client unifying VLESS REALITY and self-hosted Tailscale / Headscale inside one OS tunnel with cardless hairline UI and privacy masking by default." />
+  <meta property="og:title" content="Meho — Minimal Native VPN for iOS, iPadOS &amp; Android" />
+  <meta property="og:description" content="VLESS REALITY + self-hosted Headscale/Tailscale in a single OS VPN slot, 50 MiB Jetsam-tuned Go core, zero disk logging, and default privacy masking." />
+  <meta property="og:url" content="https://keithxc.github.io/meho/" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:creator" content="@HatarXx" />
+  <link rel="canonical" href="https://keithxc.github.io/meho/" />
+  <link rel="icon" type="image/svg+xml" href="assets/meho-icon-light.svg" />
+  <link rel="stylesheet" href="tokens.css?v=20261226" />
+  <link rel="stylesheet" href="workbench.css?v=20261226" />
+  <link rel="stylesheet" href="style.css?v=20261226" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden" data-i18n="a11y.skip">Skip to main content</a>
+
+  <header class="topbar" id="top">
+    <div class="wrap topbar-inner">
+      <div class="brand-group">
+        <a class="brand" href="#top" aria-label="Meho top">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Meho</span>
+          <span class="brand-ver">v0.1.0 · mihomo</span>
+        </a>
+        <a class="home-btn" href="https://keithxc.github.io/" data-i18n="nav.backHome">← KeithMo</a>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#workspace" data-i18n="nav.workspace">Live UI</a>
+        <a href="#features" data-i18n="nav.features">Architecture</a>
+        <a href="#platforms" data-i18n="nav.platforms">Platforms</a>
+        <a href="#quickstart" data-i18n="nav.quickstart">Build</a>
+        <a href="#license" data-i18n="nav.license">License</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <label class="visually-hidden" for="langPicker" data-i18n="nav.languageLabel">Language</label>
+        <select id="langPicker" name="lang" class="lang-select">
+          <button><selectedcontent></selectedcontent></button>
+          <option value="en" selected>EN</option>
+          <option value="zh-TW">繁體中文</option>
+          <option value="ja">日本語</option>
+          <option value="ko">한국어</option>
+          <option value="de">Deutsch</option>
+        </select>
+
+        <button type="button" id="themeToggle" class="icon-btn">
+          <span class="theme-opt-light">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+            <span class="visually-hidden" data-i18n="theme.toLight">Switch to light theme</span>
+          </span>
+          <span class="theme-opt-dark">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <span class="visually-hidden" data-i18n="theme.toDark">Switch to dark theme</span>
+          </span>
+        </button>
+
+        <a class="icon-btn" href="https://github.com/keithxc/meho" rel="noopener noreferrer" aria-label="Meho on GitHub">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05a9.3 9.3 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg>
+        </a>
+
+        <button type="button" id="menuToggle" class="icon-btn menu-toggle" aria-label="Open navigation menu" data-i18n-aria="nav.openMenu" aria-expanded="false" aria-controls="navDrawer">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <dialog class="drawer" id="navDrawer" aria-label="Navigation menu" data-i18n-aria="nav.drawerLabel">
+    <div class="drawer-scroller">
+      <nav class="drawer-sheet" aria-label="Mobile">
+        <div class="drawer-head">
+          <span class="brand-name">Meho</span>
+          <button type="button" id="drawerClose" class="icon-btn" aria-label="Close navigation menu" data-i18n-aria="nav.closeMenu" autofocus>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+          </button>
+        </div>
+        <ul class="drawer-list" role="list">
+          <li><a href="#workspace" data-i18n="nav.workspace">Live UI</a></li>
+          <li><a href="#features" data-i18n="nav.features">Architecture</a></li>
+          <li><a href="#platforms" data-i18n="nav.platforms">Platforms</a></li>
+          <li><a href="#quickstart" data-i18n="nav.quickstart">Build</a></li>
+          <li><a href="#license" data-i18n="nav.license">License</a></li>
+        </ul>
+        <div class="drawer-divider" aria-hidden="true"></div>
+        <ul class="drawer-list" role="list">
+          <li><a href="https://keithxc.github.io/" data-i18n="footer.home">KeithMo Home ↗</a></li>
+          <li><a href="https://github.com/keithxc/meho" rel="noopener noreferrer">GitHub (keithxc/meho) ↗</a></li>
+          <li><a href="https://github.com/keithxc/meho/blob/main/LICENSE" rel="noopener noreferrer" data-i18n="footer.license">GPL-3.0 + No Claude</a></li>
+        </ul>
+      </nav>
+    </div>
+  </dialog>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-top">
+          <span class="hero-icon">
+            <img class="icon-for-light" src="assets/meho-icon-light.svg" width="56" height="56" alt="Meho M1 icon" fetchpriority="high" />
+            <img class="icon-for-dark" src="assets/meho-icon-dark.svg" width="56" height="56" alt="Meho M1 icon" fetchpriority="high" />
+          </span>
+          <div>
+            <p class="hero-eyebrow" data-i18n="hero.eyebrow">iOS · iPadOS · Android · Mihomo + tsnet · GPL-3.0 + No Claude</p>
+            <h1 id="main-content" tabindex="-1"><span data-i18n="hero.titleLead">VLESS REALITY &amp; Headscale in </span><em data-i18n="hero.titleAccent">one quiet tunnel.</em></h1>
+          </div>
+        </div>
+
+        <p class="hero-lead" data-i18n="hero.lead">A minimal native mobile VPN client wrapping a shared MetaCubeX/mihomo Go core and embedded Tailscale tsnet inside each platform's single VPN slot — built with Warm Paper / Obsidian hairlines, a 50 MiB Jetsam budget, zero disk logging, and default privacy redaction.</p>
+
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="https://github.com/keithxc/meho" rel="noopener noreferrer" data-i18n="hero.github">View on GitHub ↗</a>
+          <a class="btn btn-secondary" href="#quickstart" data-i18n="hero.build">Build from Source</a>
+          <a class="btn btn-accent" href="https://keithxc.github.io/" data-i18n="hero.homeBtn">KeithMo Home ↗</a>
+        </div>
+
+        <div class="spec-strip">
+          <div class="spec-col"><div class="spec-label" data-i18n="spec.s1Label">Single OS Tunnel</div><div class="spec-val">VLESS + tsnet</div><div class="spec-note" data-i18n="spec.s1Note">NEPacketTunnelProvider &amp; VpnService</div></div>
+          <div class="spec-col"><div class="spec-label" data-i18n="spec.s2Label">Memory Ceiling</div><div class="spec-val">&lt; 50 MB</div><div class="spec-note" data-i18n="spec.s2Note">ts_omit_* build tags + Go GC</div></div>
+          <div class="spec-col"><div class="spec-label" data-i18n="spec.s3Label">Privacy &amp; Disk</div><div class="spec-val" data-i18n="spec.s3Val">0 Disk Logs</div><div class="spec-note" data-i18n="spec.s3Note">Redacted by default · 400-line ring</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-band" id="workspace">
+      <div class="wrap">
+        <div class="section-header">
+          <div class="section-kicker"><h2 data-i18n="wb.heading">INTERACTIVE APP PREVIEW</h2><span class="section-sub" data-i18n="wb.sub">Cardless Nib-inspired hairline workbench</span></div>
+        </div>
+        <p class="workbench-hint" data-i18n="wb.hint">Try toggling the circular glass power button, revealing masked endpoints with the eye icon, opening Mode or Country Direct popovers, or tapping sparkles for Go GC.</p>
+
+        <div class="workbench" id="mehoWorkbench" data-connected="true" data-masked="true">
+          <div class="wb-bar">
+            <div class="wb-title"><span class="wb-status-dot" aria-hidden="true"></span><span class="wb-name">Meho</span><span class="wb-ver">v1.19.36</span></div>
+            <div class="wb-controls">
+              <button type="button" class="picker-trigger" id="modeTrigger" popovertarget="modePopover" aria-label="Routing Mode">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="21" y1="4" x2="14" y2="4"/><line x1="10" y1="4" x2="3" y2="4"/><line x1="14" y1="2" x2="14" y2="6"/><line x1="21" y1="12" x2="12" y2="12"/><line x1="8" y1="12" x2="3" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="21" y1="20" x2="16" y2="20"/><line x1="12" y1="20" x2="3" y2="20"/><line x1="16" y1="18" x2="16" y2="22"/></svg>
+                <span id="modeLabel">Rule</span>
+                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <button type="button" class="wb-btn" id="privacyBtn" aria-pressed="true" aria-label="Toggle privacy masking">
+                <svg id="eyeOffIcon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 5.24A10.9 10.9 0 0 1 12 5c4 0 7.4 2.2 10 7a11.7 11.7 0 0 1-2.4 3.6M14.12 18.76A10.9 10.9 0 0 1 12 19c-4 0-7.4-2.2-10-7a11.7 11.7 0 0 1 4.6-5.3"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                <svg id="eyeOnIcon" hidden viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+              <button type="button" class="wb-btn" id="pingBtn" aria-label="Refresh and ping nodes">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <hr class="hairline" />
+
+          <div class="wb-hero">
+            <div class="wb-status-row">
+              <div>
+                <div class="wb-status-label" id="wbStatusLabel">Connected</div>
+                <div class="wb-meta">
+                  <span class="wb-meta-item"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><ellipse cx="12" cy="12" rx="4" ry="10"/></svg><span id="wbCountryMeta">CN Direct</span></span>
+                  <span class="wb-meta-item" id="wbUptimeWrap"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span id="wbUptime">01:42:18</span></span>
+                  <span class="wb-meta-item" id="wbConnsWrap"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></svg><span id="wbConns">14</span></span>
+                </div>
+              </div>
+              <div class="wb-power-group">
+                <button type="button" class="wb-btn" id="onDemandBtn" aria-pressed="true" aria-label="Auto Reconnect">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>
+                  <span class="wb-btn-dot" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="power-btn" id="powerBtn" aria-pressed="true" aria-label="Disconnect VPN">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="telemetry-grid">
+              <div class="tel-col">
+                <div class="tel-head"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/></svg><span class="visually-hidden">Download</span></div>
+                <div class="tel-value" id="downSpeed">2.4 MB/s</div>
+                <div class="tel-detail" id="downTotal">Total 148.2 MB</div>
+              </div>
+              <div class="tel-col">
+                <div class="tel-head"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg><span class="visually-hidden">Upload</span></div>
+                <div class="tel-value" id="upSpeed">384 KB/s</div>
+                <div class="tel-detail" id="upTotal">Total 24.6 MB</div>
+              </div>
+              <div class="tel-col">
+                <div class="tel-head">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>
+                  <button type="button" class="tel-gc" id="gcBtn" aria-label="Run Go Garbage Collection"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/></svg></button>
+                </div>
+                <div class="tel-value" id="memVal">19.4 MB</div>
+                <div class="mem-row"><div class="mem-bar"><div class="mem-fill" id="memFill" style="--mem-pct: 39%"></div></div><span class="mem-cap">/ 50 MB</span></div>
+              </div>
+            </div>
+          </div>
+
+          <hr class="hairline" />
+          <div class="wb-sec"><div class="wb-sec-left"><span class="wb-sec-title">VLESS · PROXY</span><span class="wb-sec-sub" id="activeProxySub">select · Edge-JP</span></div></div>
+          <hr class="hairline" />
+
+          <button type="button" class="node-row" data-node="Edge-JP" aria-pressed="true"><span class="node-dot" aria-hidden="true"></span><span class="node-info"><span class="node-name">Edge-JP</span><span class="node-ep" data-masked="•••.•••.•••:••• · REALITY" data-plain="jp-edge.example.invalid:443 · REALITY">•••.•••.•••:••• · REALITY</span></span><span class="node-delay delay-fast" data-ms="38">38 ms</span></button>
+          <hr class="hairline" />
+          <button type="button" class="node-row" data-node="Edge-SG" aria-pressed="false"><span class="node-dot" aria-hidden="true"></span><span class="node-info"><span class="node-name">Edge-SG</span><span class="node-ep" data-masked="•••.•••.•••:••• · REALITY" data-plain="sg-edge.example.invalid:443 · REALITY">•••.•••.•••:••• · REALITY</span></span><span class="node-delay delay-fast" data-ms="64">64 ms</span></button>
+          <hr class="hairline" />
+          <button type="button" class="node-row" data-node="Edge-US" aria-pressed="false"><span class="node-dot" aria-hidden="true"></span><span class="node-info"><span class="node-name">Edge-US</span><span class="node-ep" data-masked="•••.•••.•••:••• · REALITY" data-plain="us-edge.example.invalid:8443 · REALITY">•••.•••.•••:••• · REALITY</span></span><span class="node-delay delay-mid" data-ms="196">196 ms</span></button>
+          <hr class="hairline" />
+
+          <div class="wb-sec"><div class="wb-sec-left"><span class="wb-sec-title">TAILSCALE · TAILNET</span><span class="wb-sec-sub" data-masked="meho-mobile · *.••••" data-plain="meho-mobile · *.tailnet.example">meho-mobile · *.••••</span></div></div>
+          <hr class="hairline" />
+          <div class="node-row node-row-static">
+            <span class="node-dot node-dot-live" id="tsDot" aria-hidden="true"></span>
+            <span class="node-info"><span class="node-ep node-ep-primary" data-masked="https://••••.••••:••••" data-plain="https://headscale.example.invalid:8443">https://••••.••••:••••</span><span class="node-ep" id="tsNote">Connected inside single tunnel</span></span>
+            <span class="node-delay delay-fast" id="tsDelay" data-ms="18">18 ms</span>
+          </div>
+          <hr class="hairline" />
+
+          <div class="wb-sec"><div class="wb-sec-left"><span class="wb-sec-title">ROUTING &amp; GEOIP</span><span class="wb-sec-sub">geoip.metadb · 8.4 MB</span></div></div>
+          <hr class="hairline" />
+          <div class="geo-row">
+            <div class="node-info"><span class="rule-title">Country Direct Database</span><span class="rule-desc" id="countryDesc">Bypass proxy for China IPv4/IPv6 ranges</span></div>
+            <button type="button" class="picker-trigger picker-trigger-accent" id="countryTrigger" popovertarget="countryPopover"><span id="countryLabel">CN Direct</span><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+          </div>
+          <hr class="hairline" />
+
+          <div class="rules-grid">
+            <div class="rule-item"><label class="rule-label" for="r-tailnet"><span class="rule-title">Tailscale Private Net</span><span class="rule-desc">100.64/10 + MagicDNS → TAILNET</span></label><input id="r-tailnet" class="meho-switch" type="checkbox" switch checked /></div>
+            <div class="rule-item"><label class="rule-label" for="r-lan"><span class="rule-title">LAN Direct</span><span class="rule-desc">192.168 / 10 / 172.16 / local</span></label><input id="r-lan" class="meho-switch" type="checkbox" switch checked /></div>
+            <div class="rule-item"><label class="rule-label" for="r-apple"><span class="rule-title">Apple &amp; iCloud Direct</span><span class="rule-desc">Keep updates and iCloud off VPS</span></label><input id="r-apple" class="meho-switch" type="checkbox" switch checked /></div>
+            <div class="rule-item"><label class="rule-label" for="r-cn"><span class="rule-title">China Apps Direct</span><span class="rule-desc">WeChat, XHS, Bilibili, Taobao, JD</span></label><input id="r-cn" class="meho-switch" type="checkbox" switch checked /></div>
+            <div class="rule-item"><label class="rule-label" for="r-overseas"><span class="rule-title">Overseas Fast Proxy</span><span class="rule-desc">Google, GitHub, X, AI → PROXY</span></label><input id="r-overseas" class="meho-switch" type="checkbox" switch checked /></div>
+            <div class="rule-item"><label class="rule-label" for="r-invalid"><span class="rule-title">Block Invalid Domains</span><span class="rule-desc">Reject .invalid, .example, single-label</span></label><input id="r-invalid" class="meho-switch" type="checkbox" switch checked /></div>
+            <div class="rule-item"><label class="rule-label" for="r-dns"><span class="rule-title">Anti-DNS Leak</span><span class="rule-desc">Overseas DoH forced through #PROXY</span></label><input id="r-dns" class="meho-switch" type="checkbox" switch checked /></div>
+          </div>
+
+          <div class="wb-sec">
+            <div class="wb-sec-left"><span class="wb-sec-title">LIVE LOGS</span><span class="wb-sec-sub">6 · in-memory ring</span></div>
+            <button type="button" class="wb-btn" id="logsExpandBtn" aria-expanded="false" aria-label="Expand logs"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+          </div>
+          <hr class="hairline" />
+
+          <ul class="logs-list" id="logsList" data-expanded="false" role="list">
+            <li class="log-line"><span class="log-ts">19:14:08</span><span class="log-lvl-info">INFO</span><span class="log-msg" data-masked="[TCP] 198.18.0.1 --> •••.•••.•••:••• match GeoIP(PROXY) using Edge-JP" data-plain="[TCP] 198.18.0.1 --> github.com:443 match DomainSuffix(PROXY) using Edge-JP">[TCP] 198.18.0.1 --> •••.•••.•••:••• match GeoIP(PROXY) using Edge-JP</span></li>
+            <li class="log-line"><span class="log-ts">19:14:04</span><span class="log-lvl-info">INFO</span><span class="log-msg" data-masked="[Tailscale] MagicDNS probe 100.100.100.100:53 ready (18ms) via https://••••.••••:••••" data-plain="[Tailscale] MagicDNS probe 100.100.100.100:53 ready (18ms) via https://headscale.example.invalid:8443">[Tailscale] MagicDNS probe 100.100.100.100:53 ready (18ms) via https://••••.••••:••••</span></li>
+            <li class="log-line"><span class="log-ts">19:13:59</span><span class="log-lvl-info">INFO</span><span class="log-msg" data-masked="[TUN] gVisor stack attached to utun · memory soft limit 26 MiB" data-plain="[TUN] gVisor stack attached to utun · memory soft limit 26 MiB">[TUN] gVisor stack attached to utun · memory soft limit 26 MiB</span></li>
+            <li class="log-line"><span class="log-ts">19:13:52</span><span class="log-lvl-warn">WARN</span><span class="log-msg" data-masked="[DNS] Privacy redactor active · auth-key=tskey-•••• masked in memory" data-plain="[DNS] Privacy redactor active · auth-key=tskey-auth-demo999 visible while unlocked">[DNS] Privacy redactor active · auth-key=tskey-•••• masked in memory</span></li>
+            <li class="log-line log-extra"><span class="log-ts">19:13:45</span><span class="log-lvl-info">INFO</span><span class="log-msg" data-masked="[GEOIP] Loaded offline geoip.metadb (8.4 MB) · geo-auto-update disabled" data-plain="[GEOIP] Loaded offline geoip.metadb (8.4 MB) · geo-auto-update disabled">[GEOIP] Loaded offline geoip.metadb (8.4 MB) · geo-auto-update disabled</span></li>
+            <li class="log-line log-extra"><span class="log-ts">19:13:40</span><span class="log-lvl-info">INFO</span><span class="log-msg" data-masked="[CORE] Meho v0.1.0 initialized Mihomo v1.19.36 (0 disk log files)" data-plain="[CORE] Meho v0.1.0 initialized Mihomo v1.19.36 (0 disk log files)">[CORE] Meho v0.1.0 initialized Mihomo v1.19.36 (0 disk log files)</span></li>
+          </ul>
+        </div>
+        <p id="wbLiveStatus" class="visually-hidden" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <div id="modePopover" popover="auto" class="meho-popover">
+      <div class="pop-head"><span>Routing Mode</span></div>
+      <div class="pop-list">
+        <button type="button" class="pop-opt" data-mode="Rule" aria-pressed="true"><span class="pop-opt-text"><span class="pop-opt-title">Rule</span><span class="pop-opt-sub">Split traffic via GeoIP, Tailnet &amp; rules</span></span><svg class="pop-opt-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
+        <button type="button" class="pop-opt" data-mode="Global" aria-pressed="false"><span class="pop-opt-text"><span class="pop-opt-title">Global</span><span class="pop-opt-sub">Send all non-Tailnet traffic to PROXY</span></span><svg class="pop-opt-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
+        <button type="button" class="pop-opt" data-mode="Direct" aria-pressed="false"><span class="pop-opt-text"><span class="pop-opt-title">Direct</span><span class="pop-opt-sub">Bypass proxy for direct egress</span></span><svg class="pop-opt-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
+      </div>
+    </div>
+
+    <div id="countryPopover" popover="auto" class="meho-popover">
+      <div class="pop-head"><span>Country Direct GeoIP</span></div>
+      <p class="pop-note">Uses offline geoip.metadb ISO country codes; hot-reloads immediately.</p>
+      <div class="pop-list">
+        <button type="button" class="pop-opt" data-country="CN Direct" data-desc="Bypass proxy for China IPv4/IPv6 ranges" aria-pressed="true"><span class="pop-opt-text"><span class="pop-opt-title">CN Direct</span><span class="pop-opt-sub">China mainland direct, overseas via PROXY</span></span><svg class="pop-opt-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
+        <button type="button" class="pop-opt" data-country="HK Direct" data-desc="Bypass proxy for Hong Kong IP ranges" aria-pressed="false"><span class="pop-opt-text"><span class="pop-opt-title">HK Direct</span><span class="pop-opt-sub">Hong Kong direct, other regions via PROXY</span></span><svg class="pop-opt-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
+        <button type="button" class="pop-opt" data-country="TW Direct" data-desc="Bypass proxy for Taiwan IP ranges" aria-pressed="false"><span class="pop-opt-text"><span class="pop-opt-title">TW Direct</span><span class="pop-opt-sub">Taiwan direct, other regions via PROXY</span></span><svg class="pop-opt-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
+        <button type="button" class="pop-opt" data-country="JP Direct" data-desc="Bypass proxy for Japan IP ranges" aria-pressed="false"><span class="pop-opt-text"><span class="pop-opt-title">JP Direct</span><span class="pop-opt-sub">Japan direct, other regions via PROXY</span></span><svg class="pop-opt-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
+        <button type="button" class="pop-opt" data-country="US Direct" data-desc="Bypass proxy for United States IP ranges" aria-pressed="false"><span class="pop-opt-text"><span class="pop-opt-title">US Direct</span><span class="pop-opt-sub">United States direct, other regions via PROXY</span></span><svg class="pop-opt-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
+        <button type="button" class="pop-opt" data-country="Global Proxy" data-desc="No GeoIP country bypass — route via PROXY" aria-pressed="false"><span class="pop-opt-text"><span class="pop-opt-title">Global Proxy</span><span class="pop-opt-sub">Disable country direct bypass</span></span><svg class="pop-opt-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
+      </div>
+    </div>
+
+    <section class="section-band" id="features">
+      <div class="wrap">
+        <div class="section-header"><div class="section-kicker"><h2 data-i18n="feat.heading">ARCHITECTURE &amp; CRAFT</h2><span class="section-sub" data-i18n="feat.sub">Engineered for mobile single-VPN reality</span></div></div>
+        <hr class="hairline" />
+        <div class="feature-grid">
+          <article class="feature-item"><div class="feature-head"><span class="feature-num">01</span><h3 data-i18n="feat.f1Title">Single-Tunnel VLESS + Headscale</h3></div><p data-i18n="feat.f1Desc">Mobile OSes permit only one active VPN tunnel. Meho combines VLESS REALITY egress and embedded Tailscale tsnet + MagicDNS inside one shared Mihomo gVisor TUN stack.</p></article>
+          <article class="feature-item"><div class="feature-head"><span class="feature-num">02</span><h3 data-i18n="feat.f2Title">50 MiB Jetsam-Budgeted Go Core</h3></div><p data-i18n="feat.f2Desc">Compiles Tailscale with ts_omit_* tags, caps Go memory via debug.SetMemoryLimit, disables background geo-auto-update inside the extension, and links 16 KB page-aligned libmehocore.so on Android.</p></article>
+          <article class="feature-item"><div class="feature-head"><span class="feature-num">03</span><h3 data-i18n="feat.f3Title">Privacy Masking On by Default</h3></div><p data-i18n="feat.f3Desc">Mirrored Swift and Kotlin redactors hide IPv4/IPv6, domains, ports, URLs, UUIDs, and Tailscale keys across rows, logs, Copy Logs, and Raw YAML — auto-remasking whenever you leave the app.</p></article>
+          <article class="feature-item"><div class="feature-head"><span class="feature-num">04</span><h3 data-i18n="feat.f4Title">Zero Disk Logging</h3></div><p data-i18n="feat.f4Desc">go/logbuf.go keeps only a bounded 400-entry in-memory ring buffer with ts_omit_logtail and SetNoLogsNoSupport(). Zero log files touch flash storage.</p></article>
+          <article class="feature-item"><div class="feature-head"><span class="feature-num">05</span><h3 data-i18n="feat.f5Title">Offline GeoIP &amp; Surgical YAML</h3></div><p data-i18n="feat.f5Desc">Switch between 9 Country Direct modes and 7 routing toggles with instant hot-reload — surgical section editing preserves custom hosts, sniffer, and user rules without tearing down TUN.</p></article>
+          <article class="feature-item"><div class="feature-head"><span class="feature-num">06</span><h3 data-i18n="feat.f6Title">Native System Controls</h3></div><p data-i18n="feat.f6Desc">iOS Control Center widgets, Home/Lock Screen dashboard, App Shortcuts, and iPadOS 26/27 floating window adaptation — paired 1:1 with Android Quick Settings Tile and AppWidget.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-band" id="platforms">
+      <div class="wrap">
+        <div class="section-header"><div class="section-kicker"><h2 data-i18n="plat.heading">PLATFORM MATRIX</h2><span class="section-sub" data-i18n="plat.sub">One shared Go engine across Apple &amp; Android</span></div></div>
+        <hr class="hairline" />
+        <div class="table-wrap">
+          <table class="matrix-table">
+            <caption data-i18n="plat.caption">Runtime invariants shared across iOS/iPadOS and Android</caption>
+            <thead><tr><th scope="col" data-i18n="plat.colDim">Dimension</th><th scope="col">iOS / iPadOS</th><th scope="col">Android (arm64-v8a)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row" data-i18n="plat.r1">VPN Engine</th><td><code>NEPacketTunnelProvider</code></td><td>Foreground <code>VpnService</code> (<code>specialUse</code>)</td></tr>
+              <tr><th scope="row" data-i18n="plat.r2">Go Core Binary</th><td><code>MehoCore.xcframework</code> (<code>c-archive</code>)</td><td><code>libmehocore.so</code> (<code>cmfa</code>, 16 KB aligned)</td></tr>
+              <tr><th scope="row" data-i18n="plat.r3">Anti-Loop</th><td>System utun exclusion + <code>NWPathMonitor</code></td><td><code>addDisallowedApplication</code> + JNI <code>protect(fd)</code></td></tr>
+              <tr><th scope="row" data-i18n="plat.r4">Memory Budget</th><td>50 MiB Jetsam ceiling (26 MiB Go soft limit)</td><td>Go core heap gauge (36 MiB Go soft limit)</td></tr>
+              <tr><th scope="row" data-i18n="plat.r5">Quick Controls</th><td>Control Center, Lock/Home Widgets, App Shortcuts</td><td>Quick Settings Tile, Home Widget, Boot Reconnect</td></tr>
+              <tr><th scope="row" data-i18n="plat.r6">Distribution</th><td>Self-build / TestFlight Internal Testing</td><td>Self-build <code>arm64-v8a</code> APK via ADB</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-band" id="quickstart">
+      <div class="wrap">
+        <div class="section-header"><div class="section-kicker"><h2 data-i18n="qs.heading">BUILD FROM SOURCE</h2><span class="section-sub" data-i18n="qs.sub">Self-hosted builds · zero credentials in repo</span></div></div>
+        <hr class="hairline" />
+        <div class="code-grid">
+          <div class="code-block">
+            <div class="code-head"><span class="code-title" id="codeIosTitle">iOS / iPadOS (XcodeGen + Go Core)</span><button type="button" class="copy-btn" data-copy="codeIos" data-i18n="qs.copy">Copy</button></div>
+            <pre id="codeIos" role="region" aria-labelledby="codeIosTitle" tabindex="0"><code>./scripts/build-core.sh
+MEHO_APPLE_TEAM=&lt;TEAM_ID&gt; MEHO_BUNDLE_PREFIX=&lt;PREFIX&gt; \
+  ./scripts/build-ios.sh --target device
+MEHO_APPLE_TEAM=&lt;TEAM_ID&gt; MEHO_BUNDLE_PREFIX=&lt;PREFIX&gt; \
+  ./scripts/archive-testflight.sh --upload</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head"><span class="code-title" id="codeAndroidTitle">Android arm64-v8a (16 KB + cmfa)</span><button type="button" class="copy-btn" data-copy="codeAndroid" data-i18n="qs.copy">Copy</button></div>
+            <pre id="codeAndroid" role="region" aria-labelledby="codeAndroidTitle" tabindex="0"><code>./scripts/build-android-core.sh
+./scripts/build-android.sh --skip-core --task testDebugUnitTest
+./scripts/build-android.sh --skip-core --task assembleDebug \
+  --install --serial &lt;ADB_SERIAL&gt;</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-band" id="license">
+      <div class="wrap">
+        <div class="section-header"><div class="section-kicker"><h2 data-i18n="lic.heading">LICENSE</h2><span class="section-sub">GPL-3.0 + No Claude</span></div></div>
+        <hr class="hairline" />
+        <div class="license-body">
+          <p data-i18n="lic.desc">Meho is published under GNU General Public License v3.0 with a No Claude Exclusion (LicenseRef-GPL-3.0-No-Claude) reserving all rights and opting out of text &amp; data mining against Anthropic, PBC and Claude crawlers/training pipelines. Upstream dependencies (MetaCubeX/mihomo under GPL-3.0, Tailscale tsnet under BSD-3-Clause, Lucide Icons under ISC, AndroidX under Apache-2.0) retain their original licenses.</p>
+          <div class="license-links">
+            <a class="btn btn-secondary" href="https://github.com/keithxc/meho/blob/main/LICENSE" rel="noopener noreferrer">LICENSE</a>
+            <a class="btn btn-secondary" href="https://github.com/keithxc/meho/blob/main/COPYING" rel="noopener noreferrer">COPYING (GPL-3.0)</a>
+            <a class="btn btn-secondary" href="https://github.com/keithxc/meho/blob/main/THIRD_PARTY_NOTICES.md" rel="noopener noreferrer">Third-Party Notices</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <div class="footer-meta" data-i18n="footer.note">Meho v0.1.0 · GPL-3.0 + No Claude · Static page on GitHub Pages · Zero cookies · Zero analytics.</div>
+      <ul class="footer-links" role="list">
+        <li><a href="https://keithxc.github.io/" data-i18n="footer.home">KeithMo Home ↗</a></li>
+        <li><a href="https://github.com/keithxc/meho" rel="noopener noreferrer">GitHub</a></li>
+        <li><a href="https://github.com/keithxc/meho/blob/main/docs/ARCHITECTURE.md" rel="noopener noreferrer" data-i18n="footer.arch">Architecture</a></li>
+        <li><a href="https://x.com/HatarXx" rel="noopener noreferrer">X (@HatarXx)</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script src="i18n/en.js"></script>
+  <script src="i18n/zh-TW.js"></script>
+  <script src="i18n/ja.js"></script>
+  <script src="i18n/ko.js"></script>
+  <script src="i18n/de.js"></script>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

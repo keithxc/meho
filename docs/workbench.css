@@ -1,0 +1,180 @@
+/* Meho — 1:1 Interactive App Workbench Styles (mirrors MehoHomeView, NodesSectionView, RulesSectionView, InlineLogsConfigView) */
+
+@layer components {
+  .workbench-hint { margin: 0 0 10px; font-size: 0.78rem; color: var(--secondary); }
+
+  .workbench {
+    border-top: var(--hairline) solid var(--separator);
+    border-bottom: var(--hairline) solid var(--separator);
+    background: var(--bg);
+  }
+
+  .wb-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-block-size: 44px;
+    padding-block: 6px;
+  }
+  .wb-title { display: flex; align-items: center; gap: 6px; }
+  .wb-status-dot {
+    inline-size: 6.5px;
+    block-size: 6.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    transition: background-color 0.16s ease;
+  }
+  .workbench[data-connected="false"] .wb-status-dot { background: color-mix(in srgb, var(--ink) 26%, transparent); }
+  .wb-name { font-size: 0.96rem; font-weight: 600; }
+  .wb-ver { font-family: var(--font-mono); font-size: 0.7rem; color: var(--secondary); }
+  .wb-controls { display: flex; align-items: center; gap: 4px; }
+
+  .picker-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-block-size: 32px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+  }
+  .picker-trigger:hover { background: var(--subtle-fill); }
+  .picker-trigger-accent { color: var(--accent); font-size: 0.8rem; }
+
+  .wb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 30px;
+    min-block-size: 30px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--secondary);
+    cursor: pointer;
+    position: relative;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+  .wb-btn:hover { background: var(--subtle-fill); color: var(--ink); }
+  .wb-btn[aria-pressed="true"] { color: var(--accent); }
+  .wb-btn-dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    inline-size: 4.5px;
+    block-size: 4.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0;
+  }
+  .wb-btn[aria-pressed="true"] .wb-btn-dot { opacity: 1; }
+
+  /* Circular Translucent Glass Power Button (colorless OFF / emerald glow ON) */
+  .power-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 38px;
+    block-size: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--separator);
+    background: var(--glass-bg);
+    color: var(--ink);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .power-btn[aria-pressed="true"] {
+    background: var(--accent-glass);
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    color: var(--accent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  .power-btn:hover { border-color: var(--accent); }
+
+  .wb-hero { padding-block: 10px; display: grid; gap: 10px; }
+  .wb-status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .wb-status-label { font-size: 1.35rem; font-weight: 300; line-height: 1.2; }
+  .wb-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px;
+    margin-top: 2px;
+    font-size: 0.7rem;
+    color: var(--secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .wb-meta-item { display: inline-flex; align-items: center; gap: 3px; }
+  .wb-power-group { display: flex; align-items: center; gap: 8px; }
+
+  .telemetry-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; }
+  .tel-col { display: grid; gap: 2px; padding-inline: 12px; }
+  .tel-col:first-child { padding-inline-start: 0; }
+  .tel-col + .tel-col { border-left: var(--hairline) solid var(--separator); }
+  .tel-head { display: flex; align-items: center; justify-content: space-between; color: var(--secondary); block-size: 16px; }
+  .tel-gc {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 24px;
+    min-block-size: 24px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--secondary);
+    cursor: pointer;
+  }
+  .tel-gc:hover { background: var(--subtle-fill); color: var(--accent); }
+  .tel-value { font-family: var(--font-mono); font-size: 0.98rem; font-weight: 300; font-variant-numeric: tabular-nums; }
+  .tel-detail { font-size: 0.68rem; color: var(--secondary); }
+  .mem-row { display: flex; align-items: center; gap: 6px; }
+  .mem-bar { flex: 1; block-size: 3px; border-radius: 999px; background: var(--separator); overflow: hidden; }
+  .mem-fill { block-size: 100%; width: var(--mem-pct, 36%); background: var(--accent); border-radius: 999px; transition: width 0.25s ease; }
+  .mem-cap { font-family: var(--font-mono); font-size: 0.66rem; color: var(--secondary); white-space: nowrap; }
+
+  .wb-sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0 3px; }
+  .wb-sec-left { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .wb-sec-title { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--secondary); white-space: nowrap; }
+  .wb-sec-sub { font-size: 0.69rem; color: var(--secondary); opacity: 0.8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .node-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+  .node-row:hover { background: var(--subtle-fill); }
+  .node-row-static { cursor: default; }
+  .node-row-static:hover { background: transparent; }
+  .node-dot { inline-size: 6px; block-size: 6px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 18%, transparent); flex: none; }
+  .node-row[aria-pressed="true"] .node-dot, .node-dot-live { background: var(--accent); }
+  .node-info { display: grid; gap: 1px; flex: 1; min-width: 0; }
+  .node-name { font-size: 0.84rem; font-weight: 400; }
+  .node-row[aria-pressed="true"] .node-name { font-weight: 500; }
+  .node-ep { font-family: var(--font-mono); font-size: 0.7rem; color: var(--secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .node-ep-primary { color: var(--ink); font-size: 0.8rem; }
+  .node-delay { font-family: var(--font-mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .delay-fast { color: var(--accent); }
+  .delay-mid { color: var(--amber); }
+  .delay-off { color: var(--secondary); opacity: 0.55; }
+
+  .geo-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; }
+  .rules-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .rule-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: var(--hairline) solid var(--separator); }
+  .rule-label { display: grid; gap: 1px; min-width: 0; cursor: pointer; }
+  .rule-title { font-size: 0.82rem; color: var(--ink); }
+  .rule-desc { font-size: 0.67rem; color: var(--secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .logs-list { list-style: none; margin: 0; padding: 6px 0 8px; display: grid; gap: 3px; cursor: pointer; }
+  .log-line { display: grid; grid-template-columns: 54px 30px minmax(0, 1fr); gap: 6px; font-family: var(--font-mono); font-size: 0.67rem; line-height: 1.45; }
+  .log-ts { color: var(--secondary); }
+  .log-lvl-info { color: var(--accent); font-weight: 600; }
+  .log-lvl-warn { color: var(--amber); font-weight: 600; }
+  .log-msg { color: var(--ink); opacity: 0.88; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .logs-list[data-expanded="true"] .log-msg { white-space: normal; overflow-wrap: anywhere; }
+  .logs-list[data-expanded="false"] .log-extra { display: none; }
+}

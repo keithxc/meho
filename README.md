@@ -2,6 +2,8 @@
 
 Minimal native **iOS / iPadOS / Android** VPN client wrapping a shared [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) Go core inside each platform's single VPN slot (`NEPacketTunnelProvider` on Apple platforms, `VpnService` on Android).
 
+**Product Page**: [keithxc.github.io/meho](https://keithxc.github.io/meho/) · **Portfolio**: [keithxc.github.io](https://keithxc.github.io/)
+
 Designed for running **VLESS REALITY** (split-routed public proxy) and **self-hosted Tailscale / Headscale** (`type: tailscale` via embedded `tsnet` + `tailscale://` MagicDNS) simultaneously inside one tunnel.
 
 ## Highlights
@@ -63,4 +65,4 @@ MEHO_APPLE_TEAM=<TEAM_ID> MEHO_BUNDLE_PREFIX=<PREFIX> ./scripts/archive-testflig
 
 ## License
 
-GPL-3.0-or-later (compatible with `MetaCubeX/mihomo`). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LUCIDE-LICENSE.txt](LUCIDE-LICENSE.txt).
+**GNU GPL-3.0 + No Claude (`LicenseRef-GPL-3.0-No-Claude`)**. See [LICENSE](LICENSE) for the full license terms and No Claude exclusion, [COPYING](COPYING) for the unmodified verbatim GNU General Public License v3.0 text, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) & [LUCIDE-LICENSE.txt](LUCIDE-LICENSE.txt) for upstream open-source attributions (`MetaCubeX/mihomo`, `Tailscale/tsnet`, Lucide Icons, AndroidX).
