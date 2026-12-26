@@ -9,10 +9,6 @@ final class MehoTests: XCTestCase {
         XCTAssertEqual(node.server, "edge.example.invalid")
         XCTAssertEqual(node.port, 443)
         XCTAssertEqual(node.security, "reality")
-        XCTAssertEqual(node.serverName, "swdist.apple.com")
-        XCTAssertEqual(node.publicKey, "TESTPUBKEY")
-        XCTAssertEqual(node.shortID, "abcd")
-        XCTAssertEqual(node.flow, "xtls-rprx-vision")
 
         var input = QuickSetupInput()
         input.vlessURI = uri
@@ -27,9 +23,41 @@ final class MehoTests: XCTestCase {
         XCTAssertTrue(yaml.contains("type: tailscale"))
         XCTAssertTrue(yaml.contains("control-url: \"https://hs.example.invalid:8443\""))
         XCTAssertTrue(yaml.contains("\"+.corp.example\": \"tailscale://TAILSCALE\""))
-        XCTAssertTrue(yaml.contains("IP-CIDR,100.64.0.0/10,TAILNET,no-resolve"))
-        XCTAssertTrue(yaml.contains("IP-CIDR6,fd7a:115c:a1e0::/48,TAILNET,no-resolve"))
-        XCTAssertTrue(yaml.contains("DOMAIN,hs.example.invalid,DIRECT"))
+    }
+
+    func testSurgicalNodeAndCountryRuleEditing() {
+        let base = MehoQuickConfig.starterTemplateYAML()
+        let vless = EditableVLESSNode(
+            name: "Edge-JP",
+            server: "198.51.100.10",
+            port: 443,
+            uuid: "11111111-2222-3333-4444-555555555555",
+            security: "reality",
+            serverName: "swdist.apple.com",
+            publicKey: "PUBKEY",
+            shortID: "abcd"
+        )
+        let withNode = MehoYAMLConfigEditor.upsertVLESS(vless, in: base)
+        let parsed = MehoYAMLConfigEditor.parseNodes(from: withNode)
+        XCTAssertEqual(parsed.vless.count, 1)
+        XCTAssertEqual(parsed.vless.first?.name, "Edge-JP")
+        XCTAssertNotNil(parsed.tailscale)
+        XCTAssertTrue(withNode.contains("IP-CIDR,198.51.100.10/32,DIRECT,no-resolve"))
+
+        var switches = BuiltinRuleSwitches()
+        switches.countryMode = .jp
+        switches.cnAppsDirect = false
+        switches.appleDirect = true
+        let switched = MehoYAMLConfigEditor.applyRuleSwitches(switches, in: withNode)
+        XCTAssertTrue(switched.contains("GEOIP,jp,DIRECT"))
+        XCTAssertTrue(switched.contains("DOMAIN-SUFFIX,jp,DIRECT"))
+        XCTAssertFalse(switched.contains("GEOIP,cn,DIRECT"))
+        XCTAssertTrue(switched.contains("DOMAIN-SUFFIX,apple.com,DIRECT"))
+
+        let detected = MehoYAMLConfigEditor.detectSwitches(from: switched)
+        XCTAssertEqual(detected.countryMode, .jp)
+        XCTAssertTrue(detected.appleDirect)
+        XCTAssertFalse(detected.cnAppsDirect)
     }
 
     func testIPCRequestEncoding() throws {

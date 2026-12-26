@@ -16,6 +16,13 @@ import (
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
+	"net/netip"
+	"sync"
+)
+
+var (
+	customDelayMu sync.RWMutex
+	customDelays  = map[string]uint16{}
 )
 
 type IPCRequest struct {
@@ -125,6 +132,23 @@ func handleStatus() string {
 	})
 }
 
+func lastRealDelay(name string, p C.Proxy) (uint16, bool) {
+	hist := p.DelayHistory()
+	if len(hist) > 0 {
+		last := hist[len(hist)-1]
+		if last.Delay > 0 && last.Delay < 0xffff {
+			return last.Delay, true
+		}
+	}
+	customDelayMu.RLock()
+	if d, ok := customDelays[name]; ok && d > 0 && d < 0xffff {
+		customDelayMu.RUnlock()
+		return d, true
+	}
+	customDelayMu.RUnlock()
+	return 0, false
+}
+
 func handleProxies() string {
 	proxies := tunnel.Proxies()
 	groups := make([]ProxyItem, 0)
@@ -134,15 +158,22 @@ func handleProxies() string {
 		if name == "GLOBAL" {
 			continue
 		}
+		delay, alive := lastRealDelay(name, p)
 		item := ProxyItem{
 			Name:  name,
 			Type:  p.Type().String(),
-			Alive: p.AliveForTestUrl(""),
-			Delay: p.LastDelayForTestUrl(""),
+			Alive: alive,
+			Delay: delay,
 		}
 		if group, ok := p.Adapter().(outboundgroup.ProxyGroup); ok {
 			item.IsGroup = true
 			item.Now = group.Now()
+			if cur, exists := proxies[item.Now]; exists && delay == 0 {
+				if curDelay, curAlive := lastRealDelay(item.Now, cur); curAlive {
+					item.Delay = curDelay
+					item.Alive = true
+				}
+			}
 			members := group.Proxies()
 			names := make([]string, 0, len(members))
 			for _, m := range members {
@@ -204,17 +235,57 @@ func handleDelay(proxyName, testURL string, timeoutMS int) string {
 		return marshalError("proxy not found: " + proxyName)
 	}
 
+	// For Tailscale outbounds (typically without exit-node internet), probe Tailnet MagicDNS RTT directly.
+	if p.Type() == C.Tailscale {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutMS)*time.Millisecond)
+		defer cancel()
+		start := time.Now()
+		meta := &C.Metadata{
+			NetWork: C.TCP,
+			DstIP:   netip.MustParseAddr("100.100.100.100"),
+			DstPort: 53,
+		}
+		conn, err := p.DialContext(ctx, meta)
+		elapsed := uint16(max(time.Since(start).Milliseconds(), 1))
+		if conn != nil {
+			_ = conn.Close()
+		}
+		if err != nil {
+			customDelayMu.Lock()
+			delete(customDelays, proxyName)
+			customDelayMu.Unlock()
+			return marshalJSON(map[string]any{
+				"ok":    false,
+				"proxy": proxyName,
+				"delay": 0,
+				"error": err.Error(),
+			})
+		}
+		customDelayMu.Lock()
+		customDelays[proxyName] = elapsed
+		customDelayMu.Unlock()
+		return marshalJSON(map[string]any{
+			"ok":    true,
+			"proxy": proxyName,
+			"delay": elapsed,
+		})
+	}
+
 	expected, _ := utils.NewUnsignedRanges[uint16]("")
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutMS)*time.Millisecond)
 	defer cancel()
 
 	delay, err := p.URLTest(ctx, testURL, expected)
-	if err != nil {
+	if err != nil || delay == 0 || delay == 0xffff {
+		errMsg := "timeout"
+		if err != nil {
+			errMsg = err.Error()
+		}
 		return marshalJSON(map[string]any{
 			"ok":    false,
 			"proxy": proxyName,
 			"delay": 0,
-			"error": err.Error(),
+			"error": errMsg,
 		})
 	}
 	return marshalJSON(map[string]any{

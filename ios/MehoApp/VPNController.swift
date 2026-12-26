@@ -16,6 +16,10 @@ final class VPNController: ObservableObject {
     @Published var configDirty: Bool = false
     @Published var onDemandEnabled: Bool = false
 
+    @Published var editableVLESSNodes: [EditableVLESSNode] = []
+    @Published var editableTailscaleNode: EditableTailscaleNode?
+    @Published var ruleSwitches: BuiltinRuleSwitches = BuiltinRuleSwitches()
+
     @Published var geoIPSize: Int64?
     @Published var geoSiteSize: Int64?
     @Published var isDownloadingGeo: Bool = false
@@ -136,6 +140,14 @@ final class VPNController: ObservableObject {
             try? saveConfigToDisk()
         }
         configDirty = false
+        syncParsedConfigState()
+    }
+
+    func syncParsedConfigState() {
+        let parsed = MehoYAMLConfigEditor.parseNodes(from: configText)
+        editableVLESSNodes = parsed.vless
+        editableTailscaleNode = parsed.tailscale
+        ruleSwitches = MehoYAMLConfigEditor.detectSwitches(from: configText)
     }
 
     func saveConfigToDisk() throws {
@@ -147,6 +159,7 @@ final class VPNController: ObservableObject {
         try (configText + (configText.hasSuffix("\n") ? "" : "\n"))
             .write(to: MehoPaths.configFileURL, atomically: true, encoding: .utf8)
         configDirty = false
+        syncParsedConfigState()
     }
 
     func saveAndReload() async {
@@ -169,6 +182,31 @@ final class VPNController: ObservableObject {
         } catch {
             errorBanner = "Save failed: \(error.localizedDescription)"
         }
+    }
+
+    func saveVLESSNode(_ node: EditableVLESSNode) async {
+        configText = MehoYAMLConfigEditor.upsertVLESS(node, in: configText)
+        configDirty = true
+        await saveAndReload()
+    }
+
+    func deleteVLESSNode(named name: String) async {
+        configText = MehoYAMLConfigEditor.deleteProxy(named: name, in: configText)
+        configDirty = true
+        await saveAndReload()
+    }
+
+    func saveTailscaleNode(_ node: EditableTailscaleNode) async {
+        configText = MehoYAMLConfigEditor.upsertTailscale(node, in: configText)
+        configDirty = true
+        await saveAndReload()
+    }
+
+    func applyRuleSwitches(_ next: BuiltinRuleSwitches) async {
+        ruleSwitches = next
+        configText = MehoYAMLConfigEditor.applyRuleSwitches(next, in: configText)
+        configDirty = true
+        await saveAndReload()
     }
 
     func importConfigFromURL(_ urlString: String) async {
@@ -196,20 +234,6 @@ final class VPNController: ObservableObject {
             await saveAndReload()
         } catch {
             errorBanner = "Import failed: \(error.localizedDescription)"
-        }
-    }
-
-    func applyQuickSetup(_ input: QuickSetupInput) async -> Bool {
-        errorBanner = nil
-        do {
-            let yaml = try MehoQuickConfig.generateYAML(from: input)
-            configText = yaml
-            configDirty = true
-            await saveAndReload()
-            return errorBanner == nil
-        } catch {
-            errorBanner = error.localizedDescription
-            return false
         }
     }
 
@@ -257,8 +281,24 @@ final class VPNController: ObservableObject {
 
     func testGroupDelays(_ group: ProxyItem) async {
         guard isConnected, let members = group.all else { return }
-        for member in members where member != "DIRECT" && member != "REJECT" {
-            await testDelay(proxy: member)
+        await withTaskGroup(of: Void.self) { taskGroup in
+            for member in members where member != "DIRECT" && member != "REJECT" {
+                taskGroup.addTask { [weak self] in
+                    await self?.testDelay(proxy: member)
+                }
+            }
+        }
+    }
+
+    func testAllNodes() async {
+        guard isConnected else { return }
+        let targets = (editableVLESSNodes.map(\.name) + (editableTailscaleNode.map { [$0.name] } ?? []))
+        await withTaskGroup(of: Void.self) { taskGroup in
+            for name in Set(targets) {
+                taskGroup.addTask { [weak self] in
+                    await self?.testDelay(proxy: name)
+                }
+            }
         }
     }
 
@@ -285,15 +325,9 @@ final class VPNController: ObservableObject {
             let data = try await sendIPC(.status)
             let decoded = try JSONDecoder().decode(TunnelStatus.self, from: data)
             tunnelStatus = decoded
-            if let auth = decoded.tailscaleAuthUrl, !auth.isEmpty {
-                tailscaleAuthURL = auth
-            }
-            if let note = decoded.tailscaleNote, !note.isEmpty {
-                tailscaleNote = note
-            }
-        } catch {
-            // Keep UI calm on transient IPC hiccups while transitioning.
-        }
+            if let auth = decoded.tailscaleAuthUrl, !auth.isEmpty { tailscaleAuthURL = auth }
+            if let note = decoded.tailscaleNote, !note.isEmpty { tailscaleNote = note }
+        } catch { }
     }
 
     func fetchProxies() async {
@@ -322,19 +356,13 @@ final class VPNController: ObservableObject {
                     logs = incoming
                 } else if !incoming.isEmpty {
                     logs.append(contentsOf: incoming)
-                    if logs.count > 400 {
-                        logs.removeFirst(logs.count - 400)
-                    }
+                    if logs.count > 400 { logs.removeFirst(logs.count - 400) }
                 }
-                if let maxID = logs.last?.id {
-                    lastLogID = maxID
-                }
+                if let maxID = logs.last?.id { lastLogID = maxID }
                 tailscaleAuthURL = decoded.tailscaleAuthUrl?.isEmpty == false ? decoded.tailscaleAuthUrl : nil
                 tailscaleNote = decoded.tailscaleNote?.isEmpty == false ? decoded.tailscaleNote : nil
             }
-        } catch {
-            // Ignore transient poll errors.
-        }
+        } catch { }
     }
 
     func clearLogs() async {
@@ -367,14 +395,8 @@ final class VPNController: ObservableObject {
         noticeBanner = nil
 
         let files: [(URL, URL)] = [
-            (
-                URL(string: "https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download/geoip.metadb")!,
-                MehoPaths.geoIPFileURL
-            ),
-            (
-                URL(string: "https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download/geosite.dat")!,
-                MehoPaths.geoSiteFileURL
-            ),
+            (URL(string: "https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download/geoip.metadb")!, MehoPaths.geoIPFileURL),
+            (URL(string: "https://github.com/MetaCubeX/meta-rules-dat/releases/latest/download/geosite.dat")!, MehoPaths.geoSiteFileURL),
         ]
 
         do {
@@ -416,9 +438,7 @@ final class VPNController: ObservableObject {
     }
 
     private func observeStatus(of connection: NEVPNConnection) {
-        if let statusObserver {
-            NotificationCenter.default.removeObserver(statusObserver)
-        }
+        if let statusObserver { NotificationCenter.default.removeObserver(statusObserver) }
         statusObserver = NotificationCenter.default.addObserver(
             forName: .NEVPNStatusDidChange,
             object: connection,
@@ -431,12 +451,11 @@ final class VPNController: ObservableObject {
                     self.errorBanner = nil
                     self.startPolling()
                     await self.refreshAllLiveState()
+                    await self.testAllNodes()
                 } else if connection.status == .disconnected {
                     self.stopPolling()
                     self.tunnelStatus = .idle
-                    if let savedErr = MehoPaths.readLastError() {
-                        self.errorBanner = savedErr
-                    }
+                    if let savedErr = MehoPaths.readLastError() { self.errorBanner = savedErr }
                 }
             }
         }
