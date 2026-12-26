@@ -40,6 +40,10 @@ enum MehoPaths {
         homeDirURL.appendingPathComponent("last_error.txt", isDirectory: false)
     }
 
+    static var widgetSnapshotFileURL: URL {
+        homeDirURL.appendingPathComponent("widget_snapshot.json", isDirectory: false)
+    }
+
     static func fileSize(at url: URL) -> Int64? {
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
               let size = attrs[.size] as? NSNumber else {

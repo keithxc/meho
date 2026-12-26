@@ -49,27 +49,33 @@ mkdir -p "$PROJ_DIR/entitlements"
 EFFECTIVE_GROUP="group.${BUNDLE_PREFIX}.meho"
 APP_ENT="$PROJ_DIR/entitlements/MehoApp.entitlements"
 TUN_ENT="$PROJ_DIR/entitlements/MehoTunnel.entitlements"
+WID_ENT="$PROJ_DIR/entitlements/MehoWidgets.entitlements"
 sed "s|\$(MEHO_APP_GROUP)|${EFFECTIVE_GROUP}|g" "$REPO_ROOT/ios/MehoApp/MehoApp.entitlements" > "$APP_ENT"
 sed "s|\$(MEHO_APP_GROUP)|${EFFECTIVE_GROUP}|g" "$REPO_ROOT/ios/MehoTunnel/MehoTunnel.entitlements" > "$TUN_ENT"
+sed "s|\$(MEHO_APP_GROUP)|${EFFECTIVE_GROUP}|g" "$REPO_ROOT/ios/MehoWidgets/MehoWidgets.entitlements" > "$WID_ENT"
 
-python3 - "$REPO_ROOT/ios/project.yml" "$PROJ_DIR/project.generated.yml" "$BUNDLE_PREFIX" "$TEAM" "$REPO_ROOT/ios" "$XCFRAMEWORK" "$APP_ENT" "$TUN_ENT" <<'PY'
+python3 - "$REPO_ROOT/ios/project.yml" "$PROJ_DIR/project.generated.yml" "$BUNDLE_PREFIX" "$TEAM" "$REPO_ROOT/ios" "$XCFRAMEWORK" "$APP_ENT" "$TUN_ENT" "$WID_ENT" <<'PY'
 import sys
-src, dst, prefix, team, ios_dir, xcf, app_ent, tun_ent = sys.argv[1:]
+src, dst, prefix, team, ios_dir, xcf, app_ent, tun_ent, wid_ent = sys.argv[1:]
 text = open(src, "r", encoding="utf-8").read()
 replacements = {
     'DEVELOPMENT_TEAM: ""': f'DEVELOPMENT_TEAM: "{team}"',
     'MEHO_BUNDLE_PREFIX: "com.example"': f'MEHO_BUNDLE_PREFIX: "{prefix}"',
     'MEHO_APP_BUNDLE_ID: "$(MEHO_BUNDLE_PREFIX).meho"': f'MEHO_APP_BUNDLE_ID: "{prefix}.meho"',
     'MEHO_TUNNEL_BUNDLE_ID: "$(MEHO_BUNDLE_PREFIX).meho.tunnel"': f'MEHO_TUNNEL_BUNDLE_ID: "{prefix}.meho.tunnel"',
+    'MEHO_WIDGETS_BUNDLE_ID: "$(MEHO_BUNDLE_PREFIX).meho.widgets"': f'MEHO_WIDGETS_BUNDLE_ID: "{prefix}.meho.widgets"',
     'MEHO_APP_GROUP: "group.$(MEHO_BUNDLE_PREFIX).meho"': f'MEHO_APP_GROUP: "group.{prefix}.meho"',
     'MEHO_CORE_XCFRAMEWORK: ""': f'MEHO_CORE_XCFRAMEWORK: "{xcf}"',
     'MEHO_IOS_DIR: "$(SRCROOT)"': f'MEHO_IOS_DIR: "{ios_dir}"',
     'MEHO_APP_ENTITLEMENTS: "$(MEHO_IOS_DIR)/MehoApp/MehoApp.entitlements"': f'MEHO_APP_ENTITLEMENTS: "{app_ent}"',
     'MEHO_TUNNEL_ENTITLEMENTS: "$(MEHO_IOS_DIR)/MehoTunnel/MehoTunnel.entitlements"': f'MEHO_TUNNEL_ENTITLEMENTS: "{tun_ent}"',
+    'MEHO_WIDGETS_ENTITLEMENTS: "$(MEHO_IOS_DIR)/MehoWidgets/MehoWidgets.entitlements"': f'MEHO_WIDGETS_ENTITLEMENTS: "{wid_ent}"',
     'PRODUCT_BUNDLE_IDENTIFIER: "$(MEHO_APP_BUNDLE_ID)"': f'PRODUCT_BUNDLE_IDENTIFIER: "{prefix}.meho"',
     'PRODUCT_BUNDLE_IDENTIFIER: "$(MEHO_TUNNEL_BUNDLE_ID)"': f'PRODUCT_BUNDLE_IDENTIFIER: "{prefix}.meho.tunnel"',
+    'PRODUCT_BUNDLE_IDENTIFIER: "$(MEHO_WIDGETS_BUNDLE_ID)"': f'PRODUCT_BUNDLE_IDENTIFIER: "{prefix}.meho.widgets"',
     'CODE_SIGN_ENTITLEMENTS: "$(MEHO_APP_ENTITLEMENTS)"': f'CODE_SIGN_ENTITLEMENTS: "{app_ent}"',
     'CODE_SIGN_ENTITLEMENTS: "$(MEHO_TUNNEL_ENTITLEMENTS)"': f'CODE_SIGN_ENTITLEMENTS: "{tun_ent}"',
+    'CODE_SIGN_ENTITLEMENTS: "$(MEHO_WIDGETS_ENTITLEMENTS)"': f'CODE_SIGN_ENTITLEMENTS: "{wid_ent}"',
 }
 for old, new in replacements.items():
     text = text.replace(old, new)

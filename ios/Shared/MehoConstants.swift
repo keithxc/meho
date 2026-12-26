@@ -5,11 +5,17 @@ enum MehoConstants {
     static let memoryHardLimitBytes: UInt64 = 50 * 1024 * 1024
     static let goMemoryBudgetBytes: Int64 = 26 * 1024 * 1024
     static let defaultDelayTestURL = "https://www.gstatic.com/generate_204"
+    static let dashboardWidgetKind = "MehoDashboardWidget"
+    static let vpnControlKind = "MehoVPNControlWidget"
+    static let modeControlKind = "MehoModeControlWidget"
 
     static var appBundleID: String {
         let id = Bundle.main.bundleIdentifier ?? "com.example.meho"
         if id.hasSuffix(".tunnel") {
             return String(id.dropLast(".tunnel".count))
+        }
+        if id.hasSuffix(".widgets") {
+            return String(id.dropLast(".widgets".count))
         }
         return id
     }

@@ -242,4 +242,22 @@ final class MehoTests: XCTestCase {
         XCTAssertFalse(duoUnfolded.isCompactWidth)
         XCTAssertTrue(duoUnfolded.usesTwoColumnRules)
     }
+
+    func testWidgetSnapshotRoundTripAndBounds() throws {
+        let snap = MehoWidgetSnapshot.placeholder
+        XCTAssertEqual(snap.shortCountryCode, "CN")
+        XCTAssertGreaterThan(snap.memoryRatio, 0.25)
+        XCTAssertLessThan(snap.memoryRatio, 0.40)
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let data = try encoder.encode(snap)
+        let decoded = try decoder.decode(MehoWidgetSnapshot.self, from: data)
+        XCTAssertEqual(decoded.activeProxyName, snap.activeProxyName)
+        XCTAssertEqual(decoded.tailscaleHostname, snap.tailscaleHostname)
+        XCTAssertEqual(decoded.routingMode, .rule)
+        XCTAssertEqual(decoded.connected, true)
+    }
 }

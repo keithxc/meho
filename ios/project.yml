@@ -19,11 +19,13 @@ settings:
     MEHO_BUNDLE_PREFIX: "com.example"
     MEHO_APP_BUNDLE_ID: "$(MEHO_BUNDLE_PREFIX).meho"
     MEHO_TUNNEL_BUNDLE_ID: "$(MEHO_BUNDLE_PREFIX).meho.tunnel"
+    MEHO_WIDGETS_BUNDLE_ID: "$(MEHO_BUNDLE_PREFIX).meho.widgets"
     MEHO_APP_GROUP: "group.$(MEHO_BUNDLE_PREFIX).meho"
     MEHO_CORE_XCFRAMEWORK: ""
     MEHO_IOS_DIR: "$(SRCROOT)"
     MEHO_APP_ENTITLEMENTS: "$(MEHO_IOS_DIR)/MehoApp/MehoApp.entitlements"
     MEHO_TUNNEL_ENTITLEMENTS: "$(MEHO_IOS_DIR)/MehoTunnel/MehoTunnel.entitlements"
+    MEHO_WIDGETS_ENTITLEMENTS: "$(MEHO_IOS_DIR)/MehoWidgets/MehoWidgets.entitlements"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     ENABLE_DEBUG_DYLIB: NO
     ALWAYS_SEARCH_USER_PATHS: NO
@@ -53,6 +55,8 @@ targets:
     dependencies:
       - target: MehoTunnel
         embed: true
+      - target: MehoWidgets
+        embed: true
     settings:
       base:
         PRODUCT_NAME: Meho
@@ -73,6 +77,8 @@ targets:
           - MehoTunnel.entitlements
           - MehoTunnel-Bridging-Header.h
       - path: Shared
+        excludes:
+          - MehoAppIntents.swift
     settings:
       base:
         PRODUCT_NAME: MehoTunnel
@@ -94,6 +100,28 @@ targets:
         "OTHER_LDFLAGS[sdk=iphonesimulator*]":
           - "$(inherited)"
           - "$(MEHO_CORE_XCFRAMEWORK)/ios-arm64-simulator/libmehocore.a"
+
+  MehoWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MehoWidgets
+        excludes:
+          - Info.plist
+          - MehoWidgets.entitlements
+      - path: Shared
+      - path: MehoApp/Design/MehoTheme.swift
+      - path: MehoApp/Design/MehoLucideIcons.swift
+    settings:
+      base:
+        PRODUCT_NAME: MehoWidgets
+        PRODUCT_MODULE_NAME: MehoWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: "$(MEHO_WIDGETS_BUNDLE_ID)"
+        INFOPLIST_FILE: "$(MEHO_IOS_DIR)/MehoWidgets/Info.plist"
+        CODE_SIGN_ENTITLEMENTS: "$(MEHO_WIDGETS_ENTITLEMENTS)"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
 
   MehoTests:
     type: bundle.unit-test
@@ -117,6 +145,7 @@ schemes:
       targets:
         Meho: all
         MehoTunnel: all
+        MehoWidgets: all
         MehoTests: [test]
     test:
       targets:

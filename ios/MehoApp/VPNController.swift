@@ -32,6 +32,7 @@ final class VPNController: ObservableObject {
     private var statusObserver: NSObjectProtocol?
     private var pollTimer: Timer?
     private var lastLogID: Int64 = 0
+    private var lastWidgetReloadAt: Date = .distantPast
 
     init() {
         loadLocalConfig()
@@ -148,6 +149,7 @@ final class VPNController: ObservableObject {
         editableVLESSNodes = parsed.vless
         editableTailscaleNode = parsed.tailscale
         ruleSwitches = MehoYAMLConfigEditor.detectSwitches(from: configText)
+        publishWidgetSnapshot(forceReload: false)
     }
 
     func saveConfigToDisk() throws {
@@ -244,6 +246,7 @@ final class VPNController: ObservableObject {
             let resp = try JSONDecoder().decode(BasicResponse.self, from: data)
             if resp.ok {
                 await pollStatus()
+                publishWidgetSnapshot(forceReload: true)
             } else {
                 errorBanner = resp.error ?? "Failed to switch mode"
             }
@@ -327,6 +330,7 @@ final class VPNController: ObservableObject {
             tunnelStatus = decoded
             if let auth = decoded.tailscaleAuthUrl, !auth.isEmpty { tailscaleAuthURL = auth }
             if let note = decoded.tailscaleNote, !note.isEmpty { tailscaleNote = note }
+            publishWidgetSnapshot(forceReload: false)
         } catch { }
     }
 
@@ -338,6 +342,7 @@ final class VPNController: ObservableObject {
             if decoded.ok {
                 proxyGroups = decoded.groups ?? []
                 standaloneNodes = decoded.nodes ?? []
+                publishWidgetSnapshot(forceReload: true)
             }
         } catch {
             errorBanner = "Load proxies failed: \(error.localizedDescription)"
@@ -452,10 +457,14 @@ final class VPNController: ObservableObject {
                     self.startPolling()
                     await self.refreshAllLiveState()
                     await self.testAllNodes()
+                    self.publishWidgetSnapshot(forceReload: true)
                 } else if connection.status == .disconnected {
                     self.stopPolling()
                     self.tunnelStatus = .idle
                     if let savedErr = MehoPaths.readLastError() { self.errorBanner = savedErr }
+                    self.publishWidgetSnapshot(forceReload: true)
+                } else {
+                    self.publishWidgetSnapshot(forceReload: true)
                 }
             }
         }
@@ -475,6 +484,42 @@ final class VPNController: ObservableObject {
     private func stopPolling() {
         pollTimer?.invalidate()
         pollTimer = nil
+    }
+
+    func publishWidgetSnapshot(forceReload: Bool) {
+        let proxyGroup = proxyGroups.first(where: { $0.name == "PROXY" })
+        let nodeMap = Dictionary(uniqueKeysWithValues: (proxyGroups + standaloneNodes).map { ($0.name, $0) })
+        let rawProxyName = proxyGroup?.now ?? editableVLESSNodes.first?.name ?? "PROXY"
+        let activeProxyDelay = nodeMap[rawProxyName]?.delay ?? 0
+        let tsName = editableTailscaleNode?.name ?? "TAILSCALE"
+        let tsDelay = nodeMap[tsName]?.delay ?? 0
+
+        let snapshot = MehoWidgetSnapshot(
+            connected: isConnected,
+            statusText: isConnected ? "Connected" : (isTransitioning ? statusLabel : "Standby"),
+            routingMode: tunnelStatus.routingMode,
+            countryLabel: ruleSwitches.countryMode.shortLabel,
+            activeProxyName: MehoRedactor.redactText(rawProxyName),
+            activeProxyDelayMs: (activeProxyDelay > 0 && activeProxyDelay < 65535) ? activeProxyDelay : 0,
+            tailscaleHostname: editableTailscaleNode?.hostname ?? "tailnet",
+            tailscaleDelayMs: (tsDelay > 0 && tsDelay < 65535) ? tsDelay : 0,
+            downSpeed: isConnected ? tunnelStatus.downSpeed : 0,
+            upSpeed: isConnected ? tunnelStatus.upSpeed : 0,
+            downTotal: tunnelStatus.downTotal,
+            upTotal: tunnelStatus.upTotal,
+            connectionsCount: isConnected ? tunnelStatus.connectionsCount : 0,
+            uptimeSeconds: isConnected ? tunnelStatus.uptimeSeconds : 0,
+            physFootprintBytes: isConnected ? (tunnelStatus.physFootprintBytes ?? 0) : 0,
+            memoryLimitBytes: tunnelStatus.memoryLimitBytes ?? MehoConstants.memoryHardLimitBytes,
+            updatedAt: Date()
+        )
+        MehoWidgetSnapshotStore.save(snapshot)
+
+        let now = Date()
+        if forceReload || now.timeIntervalSince(lastWidgetReloadAt) >= 15 {
+            lastWidgetReloadAt = now
+            MehoWidgetSnapshotStore.reloadAllWidgets()
+        }
     }
 
     private func sendIPC(_ request: MehoIPCRequest) async throws -> Data {

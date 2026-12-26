@@ -9,6 +9,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var pathMonitor: NWPathMonitor?
     private let monitorQueue = DispatchQueue(label: "meho.tunnel.path-monitor")
     private var lastInterfaceSignature: String?
+    private var widgetTimer: DispatchSourceTimer?
 
     override func startTunnel(
         options: [String: NSObject]?,
@@ -62,6 +63,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                parsed.ok {
                 MehoPaths.saveLastError(nil)
                 self.startPathMonitor()
+                self.startWidgetSnapshotTimer()
+                self.publishTunnelWidgetSnapshot(connected: true, reloadWidgets: true)
                 self.logger.info("Meho tunnel started (fd=\(dupFD), mtu=\(mtu))")
                 completionHandler(nil)
             } else {
@@ -81,8 +84,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         completionHandler: @escaping () -> Void
     ) {
         logger.info("Stopping Meho tunnel (reason=\(reason.rawValue))")
+        stopWidgetSnapshotTimer()
         stopPathMonitor()
         meho_stop()
+        publishTunnelWidgetSnapshot(connected: false, reloadWidgets: true)
         completionHandler()
     }
 
@@ -114,6 +119,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             }
             if request.action == "status" {
                 reply = self.enrichStatusWithFootprint(reply)
+            } else if request.action == "set_mode" || request.action == "select" {
+                self.publishTunnelWidgetSnapshot(connected: true, reloadWidgets: true)
             }
             completionHandler(Data(reply.utf8))
         }
@@ -207,6 +214,62 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         pathMonitor?.cancel()
         pathMonitor = nil
         lastInterfaceSignature = nil
+    }
+
+    private func startWidgetSnapshotTimer() {
+        stopWidgetSnapshotTimer()
+        let timer = DispatchSource.makeTimerSource(queue: monitorQueue)
+        timer.schedule(deadline: .now() + 10, repeating: 30)
+        timer.setEventHandler { [weak self] in
+            self?.publishTunnelWidgetSnapshot(connected: true, reloadWidgets: false)
+        }
+        timer.resume()
+        widgetTimer = timer
+    }
+
+    private func stopWidgetSnapshotTimer() {
+        widgetTimer?.cancel()
+        widgetTimer = nil
+    }
+
+    private func publishTunnelWidgetSnapshot(connected: Bool, reloadWidgets: Bool) {
+        var snap = MehoWidgetSnapshotStore.load()
+        let configSnap = MehoWidgetSnapshot.fallbackFromConfig(connected: connected)
+        snap.connected = connected
+        snap.statusText = connected ? "Connected" : "Standby"
+        snap.countryLabel = configSnap.countryLabel
+        if snap.activeProxyName.isEmpty || snap.activeProxyName == "PROXY" {
+            snap.activeProxyName = configSnap.activeProxyName
+        }
+        if snap.tailscaleHostname.isEmpty || snap.tailscaleHostname == "tailnet" {
+            snap.tailscaleHostname = configSnap.tailscaleHostname
+        }
+        if connected {
+            let statusReq = #"{"action":"status"}"#
+            let raw = callCoreString { statusReq.withCString { meho_handle_ipc($0) } }
+            if let data = raw.data(using: .utf8),
+               let live = try? JSONDecoder().decode(TunnelStatus.self, from: data) {
+                snap.routingMode = live.routingMode
+                snap.downSpeed = live.downSpeed
+                snap.upSpeed = live.upSpeed
+                snap.downTotal = live.downTotal
+                snap.upTotal = live.upTotal
+                snap.connectionsCount = live.connectionsCount
+                snap.uptimeSeconds = live.uptimeSeconds
+            }
+            snap.physFootprintBytes = ExtensionMemory.physFootprintBytes()
+            snap.memoryLimitBytes = MehoConstants.memoryHardLimitBytes
+        } else {
+            snap.downSpeed = 0
+            snap.upSpeed = 0
+            snap.connectionsCount = 0
+            snap.physFootprintBytes = 0
+        }
+        snap.updatedAt = Date()
+        MehoWidgetSnapshotStore.save(snap)
+        if reloadWidgets {
+            MehoWidgetSnapshotStore.reloadAllWidgets()
+        }
     }
 
     private func callCoreString(_ block: () -> UnsafeMutablePointer<CChar>?) -> String {
