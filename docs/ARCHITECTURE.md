@@ -7,8 +7,8 @@ Both iOS/iPadOS and Android link the exact same Mihomo + embedded Tailscale (`ts
 | File | Build Scope | Responsibility |
 |------|-------------|----------------|
 | `go/engine.go` | All | Engine lifecycle (`Start`, `Reload`, `Stop`, `NotifyNetworkChange`), YAML normalization (`tun.stack=gvisor`, `auto-route=false`, `auto-detect-interface=false`, `geo-auto-update=false`, relative `tailscale/` state dir), memory budget (`debug.SetMemoryLimit`), and async `tsnet` warmup probe (`100.100.100.100:53`). |
-| `go/api.go` | All | JSON RPC dispatcher (`status`, `proxies`, `select`, `delay`, `mode`, `logs`, `clear_logs`, `gc`). Tailscale outbounds probe `100.100.100.100:53` directly rather than external HTTP URLs. |
-| `go/logbuf.go` | All | Bounded 400-entry ring buffer subscribed to Mihomo logs, extracting Headscale/Tailscale authentication URLs and connection status notes. |
+| `go/api.go` | All | JSON RPC dispatcher (`status`, `proxies`, `select`, `delay`, `mode`, `logs`, `clear_logs`, `gc`). Tailscale outbounds probe `100.100.100.100:53` directly rather than external HTTP URLs. On Android, reports live Go core `HeapInuse + StackInuse` (excluding ART/framework process RSS). |
+| `go/logbuf.go` | All | Pure in-memory 400-entry circular ring buffer (zero disk writes) subscribed to Mihomo logs, extracting Headscale/Tailscale authentication URLs and connection status notes. |
 | `go/capi.go` | All | C99 ABI (`meho_version`, `meho_extract_tun_settings`, `meho_start`, `meho_reload`, `meho_stop`, `meho_notify_network_change`, `meho_handle_ipc`, `meho_free_string`). |
 | `go/platform_other.go` | `!android` | No-op platform TUN hooks for Apple platforms. |
 | `go/android_hooks_android.go` | `android` | Sets `FORCE_ANET=1`, hooks `dialer.DefaultSocketHook` and `netns.SetAndroidProtectFunc` to `VpnService.protect(fd)`, sets `O_NONBLOCK` on supplied TUN fd, and closes fd on early parse error. |
@@ -18,6 +18,7 @@ Both iOS/iPadOS and Android link the exact same Mihomo + embedded Tailscale (`ts
 
 - `with_gvisor`: enables Mihomo gVisor TUN stack and native `type: tailscale` outbound adapter.
 - `ts_omit_*`: strips Tailscale telemetry, SSH, Taildrop, Drive, ACME, cloud, desktop, and server subsystems to reduce binary size and RSS (keeping `serve` enabled as required by `metacubex/tailscale/tsnet`).
+- `cmfa` (Android `scripts/build-android-core.sh` only): enables Mihomo's non-root Android `VpnService` mode so `sing_tun` skips root-only `/data/system/packages.list` lookup and attaches directly to the supplied `tun0` fd.
 
 ## 2. Single-Tunnel Split Routing (VLESS + Headscale/Tailscale)
 
@@ -65,5 +66,13 @@ Both iOS and Android only allow one active OS VPN tunnel at a time. Meho combine
 - **Offline Geo Databases**:
   - Place `geoip.metadb` and `geosite.dat` in the platform's `meho/` directory, or tap the download button in the **ROUTING & GEOIP** header to fetch the latest `MetaCubeX/meta-rules-dat` releases.
 - **Android VPN Switchover**:
-  - Android permits only one active `VpnService`. If a standalone Tailscale or Mihomo client is active, tapping Meho's power button prompts Android's one-time VPN confirmation dialog and replaces the prior VPN session automatically.
+  - Android permits only one active `VpnService`. If a standalone Tailscale or Mihomo client has **Always-on VPN** enabled, Android silently rejects `VpnService.prepare()` without showing a prompt; Meho detects fast silent rejection (`< 600ms`) and guides the user directly to `Settings.ACTION_VPN_SETTINGS` to disable the prior app's Always-on VPN first.
   - On first launch of an Android debug build provisioned via `adb`, `config.yaml` permissions stay `0600` inside app-private storage (`run-as com.keithxc.meho`) and staging copies under `/data/local/tmp` must always be removed immediately.
+
+## 6. Private Distribution (TestFlight Internal Testing)
+
+- Meho is intentionally **not published to the public App Store** (avoids App Store Guideline 5.4 Organization-account restriction for VPN apps and avoids public closed-source distribution conflicts with GPL-3.0 `mihomo`).
+- Apple releases ship exclusively through **TestFlight Internal Testing** (`scripts/archive-testflight.sh --upload`):
+  - `ExportOptions.plist` sets `testFlightInternalTestingOnly = true`, `manageAppVersionAndBuildNumber = false`.
+  - `ios/MehoApp/Info.plist` sets `ITSAppUsesNonExemptEncryption = false` and `ios/Shared/PrivacyInfo.xcprivacy` declares Required Reason APIs across all three targets (`Meho`, `MehoTunnel`, `MehoWidgets`) so uploads enter **Ready to Test** (`InternalQA` automatic distribution group, 90-day build cycle) with zero manual clicks.
+  - Increment `--build-number` on each new TestFlight upload (`MEHO_BUILD_NUMBER=2`, etc.).
