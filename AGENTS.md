@@ -4,10 +4,10 @@ Repository instructions for `meho` — a minimal **iOS / iPadOS / Android** VPN 
 
 ## Non-Negotiable Rules
 
-- **External build output (`mm4`)**: Resolve ALL build caches, `GOCACHE`, `GOMODCACHE`, `MehoCore.xcframework`, `libmehocore.so`, Xcode `DerivedData`, Gradle build/project caches, `.app`, `.xcarchive`, `.ipa`, `.apk`, and test screenshots through `/Users/keith/mygit/tools/build-paths.py --project meho --checkout /Users/keith/mygit/meho` under `/Volumes/mm4_2t/data/mygit-build/meho/`. Never write build outputs into the source tree. Every macOS/iOS `.app` / `.xcarchive` ancestor must end with `.noindex`.
+- **External build output**: Resolve ALL build caches, `GOCACHE`, `GOMODCACHE`, `MehoCore.xcframework`, `libmehocore.so`, Xcode `DerivedData`, Gradle build/project caches, `.app`, `.xcarchive`, `.ipa`, `.apk`, and test screenshots outside the source tree via `scripts/build-env.sh` (`../tools/build-paths.py` when present, or `MEHO_BUILD_ROOT` / `${TMPDIR}/meho-build`). Never write build outputs into the source tree. Every macOS/iOS `.app` / `.xcarchive` ancestor must end with `.noindex`.
 - **Zero PII / Secrets in Git**: Never commit personal names, emails, Apple Developer Team IDs, physical device UDIDs/ADB serials, host codenames in default config strings, VLESS UUIDs/private keys, VPS IPs/domains, Headscale URLs, or pre-auth keys. Inject signing/device identifiers strictly via CLI arguments or environment variables, and audit `git diff --cached` before every commit.
 - **Three-part versioning**: Always use `MAJOR.MINOR.PATCH` (`0.1.0`) everywhere (`ios/project.yml`, `android/app/build.gradle.kts`, `go/engine.go`, tags, docs).
-- **Modular file bounds**: Headers `<= 450` lines, source files `<= 600` lines, test files `<= 1000` lines. Always verify with `python3 /Users/keith/mygit/tools/file-bounds-guard.py --repo meho`.
+- **Modular file bounds**: Headers `<= 450` lines, source files `<= 600` lines, test files `<= 1000` lines. Always verify with `python3 ../tools/file-bounds-guard.py --repo meho` when available.
 - **UI & Privacy Parity**:
   - Cardless Nib-inspired hairline editorial aesthetic (`#FAF8F3` Warm Paper / `#111114` Obsidian Dark, `0.5pt/0.5dp` hairlines, zero AI-looking cards) with Japanese high-density vertical rhythm.
   - Shared design tokens: Lucide Icons (`24x24`, `1.75px` round stroke), Silex concentric opaque `18pt/18dp` anchored popovers, icon-only 3-column telemetry (`↓` / `↑` / `⚙ ✨` + `/ 50 MB`), and circular translucent glass power button (colorless glass OFF / emerald glow ON).
@@ -33,7 +33,7 @@ Repository instructions for `meho` — a minimal **iOS / iPadOS / Android** VPN 
 
 ```bash
 # 0. Guard & Go unit tests (macOS needs system clang for -lresolv)
-python3 /Users/keith/mygit/tools/file-bounds-guard.py --repo meho
+python3 ../tools/file-bounds-guard.py --repo meho
 nix shell nixpkgs#go -c bash -c 'cd go && CC=/usr/bin/clang go test -v ./...'
 
 # 1. iOS / iPadOS core + build + install + TestFlight

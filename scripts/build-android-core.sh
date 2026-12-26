@@ -18,11 +18,12 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-BUILD_PATHS_PY="${MYGIT_TOOLS_DIR:-/Users/keith/mygit/tools}/build-paths.py"
-eval "$(python3 "$BUILD_PATHS_PY" --project meho --checkout "$REPO_ROOT" --task "$TASK" --platform android-arm64 --shell)"
+source "$SCRIPT_DIR/build-env.sh"
+meho_resolve_build_paths "$REPO_ROOT" "$TASK" "android-arm64"
 
-export ANDROID_HOME="${ANDROID_HOME:-/Volumes/mm4_2t/data/android/sdk}"
-export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/29.0.14206865}"
+export ANDROID_HOME="$(meho_resolve_android_sdk)"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export ANDROID_NDK_HOME="$(meho_resolve_android_ndk "$ANDROID_HOME")"
 
 TOOLCHAIN_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin"
 if [[ ! -d "$TOOLCHAIN_BIN" ]]; then

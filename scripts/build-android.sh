@@ -4,7 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-TOOLS_DIR="${MYGIT_TOOLS_DIR:-/Users/keith/mygit/tools}"
+source "$SCRIPT_DIR/build-env.sh"
 
 TASK_NAME="android-dev"
 GRADLE_TASK="assembleDebug"
@@ -23,11 +23,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-eval "$(python3 "$TOOLS_DIR/build-paths.py" --project meho --checkout "$REPO_ROOT" --task "$TASK_NAME" --platform android-arm64 --shell)"
+meho_resolve_build_paths "$REPO_ROOT" "$TASK_NAME" "android-arm64"
 
 mkdir -p "$MYGIT_WORK_DIR/gradle-build" "$MYGIT_CACHE_DIR/gradle-project-cache" "$MYGIT_WORK_DIR/tmp" "$MYGIT_LOGS_DIR" "$MYGIT_DIST_DIR"
 
-export ANDROID_HOME="${ANDROID_HOME:-/Volumes/mm4_2t/data/android/sdk}"
+export ANDROID_HOME="$(meho_resolve_android_sdk)"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export TMPDIR="$MYGIT_WORK_DIR/tmp"
 export TMP="$TMPDIR"

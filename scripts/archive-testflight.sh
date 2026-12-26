@@ -27,8 +27,8 @@ if [[ -z "$TEAM" || -z "$BUNDLE_PREFIX" ]]; then
   exit 1
 fi
 
-BUILD_PATHS_PY="${MYGIT_TOOLS_DIR:-/Users/keith/mygit/tools}/build-paths.py"
-eval "$(python3 "$BUILD_PATHS_PY" --project meho --checkout "$REPO_ROOT" --task "$TASK" --shell)"
+source "$SCRIPT_DIR/build-env.sh"
+meho_resolve_build_paths "$REPO_ROOT" "$TASK"
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 export TMPDIR="$MYGIT_WORK_DIR/tmp"
