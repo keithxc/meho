@@ -44,8 +44,39 @@ mkdir -p "$TMPDIR" "$DERIVED" "$PROJ_DIR" "$ARCHIVE_DIR" "$EXPORT_DIR"
 "$SCRIPT_DIR/build-core.sh" --slices device --task "$TASK"
 XCFRAMEWORK="$MYGIT_WORK_DIR/frameworks.noindex/MihoCore.xcframework"
 
-rm -rf "$PROJ_DIR/Miho.xcodeproj"
-xcodegen generate --spec "$REPO_ROOT/ios/project.yml" --project "$PROJ_DIR" --project-root "$REPO_ROOT/ios" >&2
+rm -rf "$PROJ_DIR/Miho.xcodeproj" "$PROJ_DIR/entitlements" "$PROJ_DIR/project.generated.yml"
+mkdir -p "$PROJ_DIR/entitlements"
+EFFECTIVE_GROUP="group.${BUNDLE_PREFIX}.miho"
+APP_ENT="$PROJ_DIR/entitlements/MihoApp.entitlements"
+TUN_ENT="$PROJ_DIR/entitlements/MihoTunnel.entitlements"
+sed "s|\$(MIHO_APP_GROUP)|${EFFECTIVE_GROUP}|g" "$REPO_ROOT/ios/MihoApp/MihoApp.entitlements" > "$APP_ENT"
+sed "s|\$(MIHO_APP_GROUP)|${EFFECTIVE_GROUP}|g" "$REPO_ROOT/ios/MihoTunnel/MihoTunnel.entitlements" > "$TUN_ENT"
+
+python3 - "$REPO_ROOT/ios/project.yml" "$PROJ_DIR/project.generated.yml" "$BUNDLE_PREFIX" "$TEAM" "$REPO_ROOT/ios" "$XCFRAMEWORK" "$APP_ENT" "$TUN_ENT" <<'PY'
+import sys
+src, dst, prefix, team, ios_dir, xcf, app_ent, tun_ent = sys.argv[1:]
+text = open(src, "r", encoding="utf-8").read()
+replacements = {
+    'DEVELOPMENT_TEAM: ""': f'DEVELOPMENT_TEAM: "{team}"',
+    'MIHO_BUNDLE_PREFIX: "com.example"': f'MIHO_BUNDLE_PREFIX: "{prefix}"',
+    'MIHO_APP_BUNDLE_ID: "$(MIHO_BUNDLE_PREFIX).miho"': f'MIHO_APP_BUNDLE_ID: "{prefix}.miho"',
+    'MIHO_TUNNEL_BUNDLE_ID: "$(MIHO_BUNDLE_PREFIX).miho.tunnel"': f'MIHO_TUNNEL_BUNDLE_ID: "{prefix}.miho.tunnel"',
+    'MIHO_APP_GROUP: "group.$(MIHO_BUNDLE_PREFIX).miho"': f'MIHO_APP_GROUP: "group.{prefix}.miho"',
+    'MIHO_CORE_XCFRAMEWORK: ""': f'MIHO_CORE_XCFRAMEWORK: "{xcf}"',
+    'MIHO_IOS_DIR: "$(SRCROOT)"': f'MIHO_IOS_DIR: "{ios_dir}"',
+    'MIHO_APP_ENTITLEMENTS: "$(MIHO_IOS_DIR)/MihoApp/MihoApp.entitlements"': f'MIHO_APP_ENTITLEMENTS: "{app_ent}"',
+    'MIHO_TUNNEL_ENTITLEMENTS: "$(MIHO_IOS_DIR)/MihoTunnel/MihoTunnel.entitlements"': f'MIHO_TUNNEL_ENTITLEMENTS: "{tun_ent}"',
+    'PRODUCT_BUNDLE_IDENTIFIER: "$(MIHO_APP_BUNDLE_ID)"': f'PRODUCT_BUNDLE_IDENTIFIER: "{prefix}.miho"',
+    'PRODUCT_BUNDLE_IDENTIFIER: "$(MIHO_TUNNEL_BUNDLE_ID)"': f'PRODUCT_BUNDLE_IDENTIFIER: "{prefix}.miho.tunnel"',
+    'CODE_SIGN_ENTITLEMENTS: "$(MIHO_APP_ENTITLEMENTS)"': f'CODE_SIGN_ENTITLEMENTS: "{app_ent}"',
+    'CODE_SIGN_ENTITLEMENTS: "$(MIHO_TUNNEL_ENTITLEMENTS)"': f'CODE_SIGN_ENTITLEMENTS: "{tun_ent}"',
+}
+for old, new in replacements.items():
+    text = text.replace(old, new)
+open(dst, "w", encoding="utf-8").write(text)
+PY
+
+xcodegen generate --spec "$PROJ_DIR/project.generated.yml" --project "$PROJ_DIR" --project-root "$REPO_ROOT/ios" >&2
 
 ARCHIVE_PATH="$ARCHIVE_DIR/Miho.xcarchive"
 rm -rf "$ARCHIVE_PATH"
@@ -59,11 +90,7 @@ PATH="/usr/bin:/bin:/usr/sbin:/sbin" xcodebuild \
   -destination "generic/platform=iOS" \
   -derivedDataPath "$DERIVED" \
   -archivePath "$ARCHIVE_PATH" \
-  "DEVELOPMENT_TEAM=$TEAM" \
-  "MIHO_BUNDLE_PREFIX=$BUNDLE_PREFIX" \
   "CURRENT_PROJECT_VERSION=$BUILD_NUMBER" \
-  "MIHO_IOS_DIR=$REPO_ROOT/ios" \
-  "MIHO_CORE_XCFRAMEWORK=$XCFRAMEWORK" \
   -allowProvisioningUpdates \
   archive
 
