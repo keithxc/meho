@@ -1,4 +1,4 @@
-module MihoCore {
-    header "miho_core.h"
+module MehoCore {
+    header "meho_core.h"
     export *
 }

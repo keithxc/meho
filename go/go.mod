@@ -1,4 +1,4 @@
-module github.com/keithxc/miho/core
+module github.com/keithxc/meho/core
 
 go 1.24
 

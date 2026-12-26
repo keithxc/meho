@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	mihoAppVersion         = "0.1.0"
+	mehoAppVersion         = "0.1.0"
 	defaultMemoryLimit     = 26 * 1024 * 1024 // Leave headroom under iOS 50 MiB Jetsam limit.
 	defaultGCPercent       = 15
 	defaultMTU             = 1500
@@ -122,8 +122,8 @@ func (e *Engine) Start(homeDir string, rawYAML []byte, tunFD int32, mtu int32, m
 	debug.FreeOSMemory()
 
 	globalLogs.Append("info", fmt.Sprintf(
-		"Miho %s started (Mihomo %s, tun_fd=%d, mtu=%d, tailscale=%v)",
-		mihoAppVersion, C.Version, tunFD, info.MTU, info.TailscaleProxies,
+		"Meho %s started (Mihomo %s, tun_fd=%d, mtu=%d, tailscale=%v)",
+		mehoAppVersion, C.Version, tunFD, info.MTU, info.TailscaleProxies,
 	))
 
 	e.warmupTailscaleProxies(info.TailscaleProxies)

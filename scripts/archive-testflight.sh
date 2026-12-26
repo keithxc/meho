@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Archive Miho Release build and export/upload to TestFlight Internal Testing (zero Beta Review).
+# Archive Meho Release build and export/upload to TestFlight Internal Testing (zero Beta Review).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-TEAM="${MIHO_APPLE_TEAM:-}"
-BUNDLE_PREFIX="${MIHO_BUNDLE_PREFIX:-}"
-BUILD_NUMBER="${MIHO_BUILD_NUMBER:-1}"
+TEAM="${MEHO_APPLE_TEAM:-}"
+BUNDLE_PREFIX="${MEHO_BUNDLE_PREFIX:-}"
+BUILD_NUMBER="${MEHO_BUILD_NUMBER:-1}"
 TASK="testflight-$(date +%Y%m%d-%H%M%S)"
 UPLOAD=0
 
@@ -23,12 +23,12 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$TEAM" || -z "$BUNDLE_PREFIX" ]]; then
-  echo "Usage: MIHO_APPLE_TEAM=<TEAM> MIHO_BUNDLE_PREFIX=<PREFIX> $0 [--build-number N] [--upload]" >&2
+  echo "Usage: MEHO_APPLE_TEAM=<TEAM> MEHO_BUNDLE_PREFIX=<PREFIX> $0 [--build-number N] [--upload]" >&2
   exit 1
 fi
 
 BUILD_PATHS_PY="${MYGIT_TOOLS_DIR:-/Users/keith/mygit/tools}/build-paths.py"
-eval "$(python3 "$BUILD_PATHS_PY" --project miho --checkout "$REPO_ROOT" --task "$TASK" --shell)"
+eval "$(python3 "$BUILD_PATHS_PY" --project meho --checkout "$REPO_ROOT" --task "$TASK" --shell)"
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 export TMPDIR="$MYGIT_WORK_DIR/tmp"
@@ -42,15 +42,15 @@ EXPORT_DIR="$MYGIT_DIST_DIR/export.noindex"
 mkdir -p "$TMPDIR" "$DERIVED" "$PROJ_DIR" "$ARCHIVE_DIR" "$EXPORT_DIR"
 
 "$SCRIPT_DIR/build-core.sh" --slices device --task "$TASK"
-XCFRAMEWORK="$MYGIT_WORK_DIR/frameworks.noindex/MihoCore.xcframework"
+XCFRAMEWORK="$MYGIT_WORK_DIR/frameworks.noindex/MehoCore.xcframework"
 
-rm -rf "$PROJ_DIR/Miho.xcodeproj" "$PROJ_DIR/entitlements" "$PROJ_DIR/project.generated.yml"
+rm -rf "$PROJ_DIR/Meho.xcodeproj" "$PROJ_DIR/entitlements" "$PROJ_DIR/project.generated.yml"
 mkdir -p "$PROJ_DIR/entitlements"
-EFFECTIVE_GROUP="group.${BUNDLE_PREFIX}.miho"
-APP_ENT="$PROJ_DIR/entitlements/MihoApp.entitlements"
-TUN_ENT="$PROJ_DIR/entitlements/MihoTunnel.entitlements"
-sed "s|\$(MIHO_APP_GROUP)|${EFFECTIVE_GROUP}|g" "$REPO_ROOT/ios/MihoApp/MihoApp.entitlements" > "$APP_ENT"
-sed "s|\$(MIHO_APP_GROUP)|${EFFECTIVE_GROUP}|g" "$REPO_ROOT/ios/MihoTunnel/MihoTunnel.entitlements" > "$TUN_ENT"
+EFFECTIVE_GROUP="group.${BUNDLE_PREFIX}.meho"
+APP_ENT="$PROJ_DIR/entitlements/MehoApp.entitlements"
+TUN_ENT="$PROJ_DIR/entitlements/MehoTunnel.entitlements"
+sed "s|\$(MEHO_APP_GROUP)|${EFFECTIVE_GROUP}|g" "$REPO_ROOT/ios/MehoApp/MehoApp.entitlements" > "$APP_ENT"
+sed "s|\$(MEHO_APP_GROUP)|${EFFECTIVE_GROUP}|g" "$REPO_ROOT/ios/MehoTunnel/MehoTunnel.entitlements" > "$TUN_ENT"
 
 python3 - "$REPO_ROOT/ios/project.yml" "$PROJ_DIR/project.generated.yml" "$BUNDLE_PREFIX" "$TEAM" "$REPO_ROOT/ios" "$XCFRAMEWORK" "$APP_ENT" "$TUN_ENT" <<'PY'
 import sys
@@ -58,18 +58,18 @@ src, dst, prefix, team, ios_dir, xcf, app_ent, tun_ent = sys.argv[1:]
 text = open(src, "r", encoding="utf-8").read()
 replacements = {
     'DEVELOPMENT_TEAM: ""': f'DEVELOPMENT_TEAM: "{team}"',
-    'MIHO_BUNDLE_PREFIX: "com.example"': f'MIHO_BUNDLE_PREFIX: "{prefix}"',
-    'MIHO_APP_BUNDLE_ID: "$(MIHO_BUNDLE_PREFIX).miho"': f'MIHO_APP_BUNDLE_ID: "{prefix}.miho"',
-    'MIHO_TUNNEL_BUNDLE_ID: "$(MIHO_BUNDLE_PREFIX).miho.tunnel"': f'MIHO_TUNNEL_BUNDLE_ID: "{prefix}.miho.tunnel"',
-    'MIHO_APP_GROUP: "group.$(MIHO_BUNDLE_PREFIX).miho"': f'MIHO_APP_GROUP: "group.{prefix}.miho"',
-    'MIHO_CORE_XCFRAMEWORK: ""': f'MIHO_CORE_XCFRAMEWORK: "{xcf}"',
-    'MIHO_IOS_DIR: "$(SRCROOT)"': f'MIHO_IOS_DIR: "{ios_dir}"',
-    'MIHO_APP_ENTITLEMENTS: "$(MIHO_IOS_DIR)/MihoApp/MihoApp.entitlements"': f'MIHO_APP_ENTITLEMENTS: "{app_ent}"',
-    'MIHO_TUNNEL_ENTITLEMENTS: "$(MIHO_IOS_DIR)/MihoTunnel/MihoTunnel.entitlements"': f'MIHO_TUNNEL_ENTITLEMENTS: "{tun_ent}"',
-    'PRODUCT_BUNDLE_IDENTIFIER: "$(MIHO_APP_BUNDLE_ID)"': f'PRODUCT_BUNDLE_IDENTIFIER: "{prefix}.miho"',
-    'PRODUCT_BUNDLE_IDENTIFIER: "$(MIHO_TUNNEL_BUNDLE_ID)"': f'PRODUCT_BUNDLE_IDENTIFIER: "{prefix}.miho.tunnel"',
-    'CODE_SIGN_ENTITLEMENTS: "$(MIHO_APP_ENTITLEMENTS)"': f'CODE_SIGN_ENTITLEMENTS: "{app_ent}"',
-    'CODE_SIGN_ENTITLEMENTS: "$(MIHO_TUNNEL_ENTITLEMENTS)"': f'CODE_SIGN_ENTITLEMENTS: "{tun_ent}"',
+    'MEHO_BUNDLE_PREFIX: "com.example"': f'MEHO_BUNDLE_PREFIX: "{prefix}"',
+    'MEHO_APP_BUNDLE_ID: "$(MEHO_BUNDLE_PREFIX).meho"': f'MEHO_APP_BUNDLE_ID: "{prefix}.meho"',
+    'MEHO_TUNNEL_BUNDLE_ID: "$(MEHO_BUNDLE_PREFIX).meho.tunnel"': f'MEHO_TUNNEL_BUNDLE_ID: "{prefix}.meho.tunnel"',
+    'MEHO_APP_GROUP: "group.$(MEHO_BUNDLE_PREFIX).meho"': f'MEHO_APP_GROUP: "group.{prefix}.meho"',
+    'MEHO_CORE_XCFRAMEWORK: ""': f'MEHO_CORE_XCFRAMEWORK: "{xcf}"',
+    'MEHO_IOS_DIR: "$(SRCROOT)"': f'MEHO_IOS_DIR: "{ios_dir}"',
+    'MEHO_APP_ENTITLEMENTS: "$(MEHO_IOS_DIR)/MehoApp/MehoApp.entitlements"': f'MEHO_APP_ENTITLEMENTS: "{app_ent}"',
+    'MEHO_TUNNEL_ENTITLEMENTS: "$(MEHO_IOS_DIR)/MehoTunnel/MehoTunnel.entitlements"': f'MEHO_TUNNEL_ENTITLEMENTS: "{tun_ent}"',
+    'PRODUCT_BUNDLE_IDENTIFIER: "$(MEHO_APP_BUNDLE_ID)"': f'PRODUCT_BUNDLE_IDENTIFIER: "{prefix}.meho"',
+    'PRODUCT_BUNDLE_IDENTIFIER: "$(MEHO_TUNNEL_BUNDLE_ID)"': f'PRODUCT_BUNDLE_IDENTIFIER: "{prefix}.meho.tunnel"',
+    'CODE_SIGN_ENTITLEMENTS: "$(MEHO_APP_ENTITLEMENTS)"': f'CODE_SIGN_ENTITLEMENTS: "{app_ent}"',
+    'CODE_SIGN_ENTITLEMENTS: "$(MEHO_TUNNEL_ENTITLEMENTS)"': f'CODE_SIGN_ENTITLEMENTS: "{tun_ent}"',
 }
 for old, new in replacements.items():
     text = text.replace(old, new)
@@ -78,13 +78,13 @@ PY
 
 xcodegen generate --spec "$PROJ_DIR/project.generated.yml" --project "$PROJ_DIR" --project-root "$REPO_ROOT/ios" >&2
 
-ARCHIVE_PATH="$ARCHIVE_DIR/Miho.xcarchive"
+ARCHIVE_PATH="$ARCHIVE_DIR/Meho.xcarchive"
 rm -rf "$ARCHIVE_PATH"
 
 # Use clean system PATH so Xcode's IDEDistributionCreateIPAStep invokes Apple /usr/bin/rsync.
 PATH="/usr/bin:/bin:/usr/sbin:/sbin" xcodebuild \
-  -project "$PROJ_DIR/Miho.xcodeproj" \
-  -scheme Miho \
+  -project "$PROJ_DIR/Meho.xcodeproj" \
+  -scheme Meho \
   -configuration Release \
   -sdk iphoneos \
   -destination "generic/platform=iOS" \

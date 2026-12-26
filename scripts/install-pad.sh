@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build, sign, install, and optionally launch Miho on a connected physical iPad / iPhone.
+# Build, sign, install, and optionally launch Meho on a connected physical iPad / iPhone.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TEAM="${MIHO_APPLE_TEAM:-}"
-BUNDLE_PREFIX="${MIHO_BUNDLE_PREFIX:-}"
-DEVICE="${MIHO_DEVICE:-}"
+TEAM="${MEHO_APPLE_TEAM:-}"
+BUNDLE_PREFIX="${MEHO_BUNDLE_PREFIX:-}"
+DEVICE="${MEHO_DEVICE:-}"
 CONFIG="Debug"
 TASK="dev"
 LAUNCH=1
@@ -23,7 +23,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$TEAM" || -z "$BUNDLE_PREFIX" || -z "$DEVICE" ]]; then
-  echo "Usage: MIHO_APPLE_TEAM=<TEAM> MIHO_BUNDLE_PREFIX=<PREFIX> MIHO_DEVICE=<UDID> $0" >&2
+  echo "Usage: MEHO_APPLE_TEAM=<TEAM> MEHO_BUNDLE_PREFIX=<PREFIX> MEHO_DEVICE=<UDID> $0" >&2
   exit 1
 fi
 
@@ -32,7 +32,7 @@ echo "Installing $APP_PATH to device $DEVICE..." >&2
 xcrun devicectl device install app --device "$DEVICE" "$APP_PATH"
 
 if [[ "$LAUNCH" -eq 1 ]]; then
-  BUNDLE_ID="${BUNDLE_PREFIX}.miho"
+  BUNDLE_ID="${BUNDLE_PREFIX}.meho"
   echo "Launching $BUNDLE_ID on device $DEVICE..." >&2
   xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE_ID"
 fi
