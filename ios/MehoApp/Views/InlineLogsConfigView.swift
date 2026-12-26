@@ -45,7 +45,7 @@ struct InlineLogsConfigView: View {
         VStack(alignment: .leading, spacing: 0) {
             // Live logs hairline section (icon actions avoid wrapping on iPhone / Duo)
             MehoSectionHeader("LIVE LOGS", subtitle: "\(filteredLogs.count)") {
-                HStack(spacing: 4) {
+                HStack(spacing: 2) {
                     logLevelPicker
 
                     Button {
@@ -57,9 +57,9 @@ struct InlineLogsConfigView: View {
                             ? "Copied \(filteredLogs.count) redacted log lines"
                             : "Copied \(filteredLogs.count) log lines"
                     } label: {
-                        LucideIconView(icon: .copy, size: 15)
+                        LucideIconView(icon: .copy, size: 13.5)
                             .foregroundStyle(MehoTheme.secondary)
-                            .frame(width: 30, height: 32)
+                            .frame(width: 26, height: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -68,9 +68,9 @@ struct InlineLogsConfigView: View {
                     Button {
                         Task { await controller.clearLogs() }
                     } label: {
-                        LucideIconView(icon: .trash2, size: 15)
+                        LucideIconView(icon: .trash2, size: 13.5)
                             .foregroundStyle(MehoTheme.secondary)
-                            .frame(width: 30, height: 32)
+                            .frame(width: 26, height: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -79,9 +79,9 @@ struct InlineLogsConfigView: View {
                     Button {
                         withAnimation(.easeInOut(duration: 0.16)) { logsExpanded.toggle() }
                     } label: {
-                        LucideIconView(icon: logsExpanded ? .chevronUp : .chevronDown, size: 15.5)
+                        LucideIconView(icon: logsExpanded ? .chevronUp : .chevronDown, size: 14)
                             .foregroundStyle(MehoTheme.accent)
-                            .frame(width: 30, height: 32)
+                            .frame(width: 26, height: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -94,40 +94,40 @@ struct InlineLogsConfigView: View {
                 TextField("Filter logs (Tailscale, DNS, VLESS...)", text: $logQuery)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .font(.system(size: 13))
-                    .padding(.vertical, 10)
+                    .font(.system(size: 12))
+                    .padding(.vertical, 6)
                 MehoHairline()
             }
 
             let previewSlice = Array(filteredLogs.prefix(logsExpanded ? 80 : 4))
             if previewSlice.isEmpty {
                 Text(controller.isConnected ? "No log entries match filter." : "Connect VPN to stream live Mihomo & Tailscale logs.")
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(MehoTheme.secondary)
-                    .padding(.vertical, 14)
+                    .padding(.vertical, 7)
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 6) {
+                    LazyVStack(alignment: .leading, spacing: 3) {
                         ForEach(previewSlice) { entry in
-                            HStack(alignment: .top, spacing: 6) {
+                            HStack(alignment: .top, spacing: 5) {
                                 Text(entry.timestamp)
-                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .font(.system(size: 10, design: .monospaced))
                                     .foregroundStyle(MehoTheme.secondary)
                                     .fixedSize()
                                 Text(entry.level.prefix(4).uppercased())
-                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(levelColor(entry.level))
-                                    .frame(width: 30, alignment: .leading)
+                                    .frame(width: 28, alignment: .leading)
                                 Text(privacy.text(entry.message))
-                                    .font(.system(size: 11, design: .monospaced))
+                                    .font(.system(size: 10.5, design: .monospaced))
                                     .foregroundStyle(MehoTheme.ink.opacity(0.88))
                                     .textSelection(.enabled)
                             }
                         }
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 5)
                 }
-                .frame(maxHeight: logsExpanded ? 320 : 96)
+                .frame(maxHeight: logsExpanded ? 280 : 68)
             }
             MehoHairline()
 
@@ -137,15 +137,15 @@ struct InlineLogsConfigView: View {
                 "RAW YAML",
                 subtitle: controller.configDirty ? "Unsaved" : (metrics.isCompactWidth ? "\(lineCount)L" : "\(lineCount) lines")
             ) {
-                HStack(spacing: 4) {
+                HStack(spacing: 2) {
                     if configExpanded {
                         if privacy.isMasked {
                             Button {
                                 withAnimation(.easeInOut(duration: 0.16)) { privacy.reveal() }
                             } label: {
-                                LucideIconView(icon: .eye, size: 15.5)
+                                LucideIconView(icon: .eye, size: 14)
                                     .foregroundStyle(MehoTheme.accent)
-                                    .frame(width: 32, height: 32)
+                                    .frame(width: 26, height: 24)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -154,9 +154,9 @@ struct InlineLogsConfigView: View {
                             Button {
                                 Task { await controller.saveAndReload() }
                             } label: {
-                                LucideIconView(icon: .save, size: 15.5)
+                                LucideIconView(icon: .save, size: 14)
                                     .foregroundStyle(MehoTheme.accent)
-                                    .frame(width: 32, height: 32)
+                                    .frame(width: 26, height: 24)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -166,9 +166,9 @@ struct InlineLogsConfigView: View {
                     Button {
                         withAnimation(.easeInOut(duration: 0.16)) { configExpanded.toggle() }
                     } label: {
-                        LucideIconView(icon: configExpanded ? .chevronUp : .chevronDown, size: 15.5)
+                        LucideIconView(icon: configExpanded ? .chevronUp : .chevronDown, size: 14)
                             .foregroundStyle(MehoTheme.secondary)
-                            .frame(width: 32, height: 32)
+                            .frame(width: 26, height: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -289,17 +289,17 @@ struct InlineLogsConfigView: View {
             onSelect: { logFilter = $0 }
         ) {
             HStack(spacing: 3) {
-                LucideIconView(icon: .listFilter, size: 14)
+                LucideIconView(icon: .listFilter, size: 13)
                     .foregroundStyle(logFilter == .all ? MehoTheme.secondary : MehoTheme.accent)
                 if !metrics.isUltraCompact {
                     Text(logFilter.title)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(logFilter == .all ? MehoTheme.secondary : MehoTheme.accent)
                         .fixedSize()
                 }
             }
-            .frame(minHeight: 32)
-            .padding(.horizontal, 4)
+            .frame(minHeight: 24)
+            .padding(.horizontal, 3)
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Log Level Filter: \(logFilter.title)")

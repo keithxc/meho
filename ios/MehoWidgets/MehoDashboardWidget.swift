@@ -104,15 +104,15 @@ private struct MehoDashboardEntryView: View {
                 Spacer(minLength: 4)
                 Button(intent: ToggleMehoVPNIntent()) {
                     LucideIconView(icon: .power, size: 13, strokeWidth: 2.1)
-                        .foregroundStyle(snap.connected ? MehoTheme.ink : Color.white)
+                        .foregroundStyle(snap.connected ? MehoTheme.accent : MehoTheme.secondary)
                         .frame(width: 28, height: 28)
                         .background(
                             Circle()
-                                .fill(snap.connected ? MehoTheme.subtleFill : MehoTheme.accent)
+                                .fill(snap.connected ? MehoTheme.accent.opacity(0.18) : MehoTheme.subtleFill)
                         )
                         .overlay(
                             Circle()
-                                .strokeBorder(snap.connected ? MehoTheme.separator : Color.clear, lineWidth: 1)
+                                .strokeBorder(snap.connected ? MehoTheme.accent.opacity(0.55) : MehoTheme.separator, lineWidth: 1)
                         )
                 }
                 .buttonStyle(.plain)
@@ -211,20 +211,20 @@ private struct MehoDashboardEntryView: View {
                     Button(intent: ToggleMehoVPNIntent()) {
                         HStack(spacing: 5) {
                             LucideIconView(icon: .power, size: 12.5, strokeWidth: 2.0)
-                            Text(snap.connected ? "Stop" : "Connect")
+                            Text(snap.connected ? "On" : "Off")
                                 .font(.system(size: 12, weight: .medium))
                         }
                         .padding(.horizontal, 11)
                         .frame(height: 30)
                         .background(
                             Capsule()
-                                .fill(snap.connected ? MehoTheme.subtleFill : MehoTheme.accent)
+                                .fill(snap.connected ? MehoTheme.accent.opacity(0.18) : MehoTheme.subtleFill)
                         )
                         .overlay(
                             Capsule()
-                                .strokeBorder(snap.connected ? MehoTheme.separator : Color.clear, lineWidth: 1)
+                                .strokeBorder(snap.connected ? MehoTheme.accent.opacity(0.55) : MehoTheme.separator, lineWidth: 1)
                         )
-                        .foregroundStyle(snap.connected ? MehoTheme.ink : Color.white)
+                        .foregroundStyle(snap.connected ? MehoTheme.accent : MehoTheme.ink)
                     }
                     .buttonStyle(.plain)
 
@@ -279,14 +279,9 @@ private struct MehoDashboardEntryView: View {
                 Spacer(minLength: 6)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        HStack(spacing: 3) {
-                            LucideIconView(icon: .cpu, size: 10.5, strokeWidth: 1.8)
-                                .foregroundStyle(MehoTheme.secondary)
-                            Text("MEM")
-                                .font(.system(size: 9.5, weight: .semibold))
-                                .foregroundStyle(MehoTheme.secondary)
-                        }
+                    HStack(spacing: 4) {
+                        LucideIconView(icon: .cpu, size: 10.5, strokeWidth: 1.8)
+                            .foregroundStyle(MehoTheme.secondary)
                         Spacer()
                         Text("\(MehoFormat.megabytes(snap.physFootprintBytes)) / 50 MB")
                             .font(.system(size: 10.5, design: .monospaced))

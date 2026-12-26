@@ -83,25 +83,25 @@ struct MehoSectionHeader<Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 6) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .tracking(0.6)
+                .font(.system(size: 10.5, weight: .semibold))
+                .tracking(0.5)
                 .foregroundStyle(MehoTheme.secondary)
                 .textCase(.uppercase)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .foregroundStyle(MehoTheme.secondary.opacity(0.75))
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            Spacer(minLength: 6)
+            Spacer(minLength: 4)
             trailing
         }
-        .padding(.top, 20)
-        .padding(.bottom, 6)
+        .padding(.top, 9)
+        .padding(.bottom, 2)
     }
 }

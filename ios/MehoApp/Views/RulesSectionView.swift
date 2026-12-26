@@ -17,11 +17,11 @@ struct RulesSectionView: View {
                         if controller.isDownloadingGeo {
                             ProgressView().scaleEffect(0.68)
                         } else {
-                            LucideIconView(icon: .download, size: 15.5)
+                            LucideIconView(icon: .download, size: 14)
                                 .foregroundStyle(MehoTheme.secondary)
                         }
                     }
-                    .frame(width: 32, height: 32)
+                    .frame(width: 26, height: 24)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -31,20 +31,20 @@ struct RulesSectionView: View {
             MehoHairline()
 
             // Country direct GeoIP row with Silex concentric anchored popover
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 0.5) {
                     Text(metrics.isCompactWidth ? "Country Direct" : "Country Direct Database")
-                        .font(.system(size: 15))
+                        .font(.system(size: 13.5))
                         .lineLimit(1)
                     Text(controller.ruleSwitches.countryMode.subtitle)
-                        .font(.system(size: 12))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(MehoTheme.secondary)
                         .lineLimit(1)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: 6)
                 countryPicker
             }
-            .frame(minHeight: 54)
+            .padding(.vertical, 5)
             MehoHairline()
 
             // Flat hairline-separated built-in rule rows (2 columns on iPad/unfolded Duo, 1 on compact)
@@ -117,38 +117,39 @@ struct RulesSectionView: View {
                 Task { await controller.applyRuleSwitches(next) }
             }
         ) {
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 Text(metrics.isCompactWidth ? mode.shortLabel : mode.title)
-                    .font(.system(size: 13.5, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(MehoTheme.accent)
                     .fixedSize()
-                LucideIconView(icon: .chevronDown, size: 12.5)
+                LucideIconView(icon: .chevronDown, size: 11.5)
                     .foregroundStyle(MehoTheme.accent)
             }
-            .frame(minHeight: 40)
+            .frame(minHeight: 28)
             .contentShape(Rectangle())
         }
     }
 
     private func ruleRow(_ title: String, _ detail: String, isOn: Bool, onChange: @escaping (Bool) -> Void) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 0.5) {
                     Text(title)
-                        .font(.system(size: 14.5))
+                        .font(.system(size: 13))
                         .foregroundStyle(MehoTheme.ink)
                         .lineLimit(1)
                     Text(detail)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(MehoTheme.secondary)
                         .lineLimit(1)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: 6)
                 Toggle("", isOn: Binding(get: { isOn }, set: { onChange($0) }))
                     .labelsHidden()
                     .tint(MehoTheme.accent)
+                    .scaleEffect(0.80, anchor: .trailing)
             }
-            .frame(minHeight: 52)
+            .padding(.vertical, 3.5)
             MehoHairline()
         }
     }

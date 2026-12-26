@@ -47,7 +47,7 @@ struct MehoHomeView: View {
                     }
                     .padding(.horizontal, metrics.bodyHorizontalInset)
                 }
-                .padding(.bottom, 36)
+                .padding(.bottom, 18)
                 .frame(maxWidth: 880)
                 .frame(maxWidth: .infinity)
             }
@@ -84,17 +84,17 @@ struct MehoHomeView: View {
         ZStack {
             MehoWindowDragArea()
 
-            HStack(spacing: metrics.isTightHeader ? 8 : 12) {
-                HStack(spacing: 7) {
+            HStack(spacing: metrics.isTightHeader ? 6 : 10) {
+                HStack(spacing: 6) {
                     Circle()
                         .fill(statusColor)
-                        .frame(width: 7, height: 7)
+                        .frame(width: 6.5, height: 6.5)
                     Text("Meho")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 15.5, weight: .semibold))
                         .fixedSize()
                     if !metrics.isTightHeader {
                         Text(controller.tunnelStatus.mihomoVersion)
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(MehoTheme.secondary)
                             .lineLimit(1)
                     }
@@ -102,7 +102,7 @@ struct MehoHomeView: View {
 
                 Spacer(minLength: 6)
 
-                HStack(spacing: metrics.isTightHeader ? 4 : 8) {
+                HStack(spacing: metrics.isTightHeader ? 3 : 6) {
                     modePicker
                     MehoPrivacyToggleButton(compact: metrics.isTightHeader)
 
@@ -112,9 +112,9 @@ struct MehoHomeView: View {
                             await controller.testAllNodes()
                         }
                     } label: {
-                        LucideIconView(icon: .refreshCw, size: metrics.isTightHeader ? 15 : 16)
+                        LucideIconView(icon: .refreshCw, size: metrics.isTightHeader ? 14 : 15)
                             .foregroundStyle(controller.isConnected ? MehoTheme.ink : MehoTheme.secondary.opacity(0.45))
-                            .frame(width: metrics.isTightHeader ? 32 : 36, height: metrics.isTightHeader ? 32 : 36)
+                            .frame(width: metrics.isTightHeader ? 28 : 30, height: metrics.isTightHeader ? 28 : 30)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -148,48 +148,48 @@ struct MehoHomeView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 6)
             MehoHairline()
         }
 
         if let notice = controller.noticeBanner {
-            HStack(spacing: 10) {
-                Circle().fill(MehoTheme.accent).frame(width: 6, height: 6)
+            HStack(spacing: 8) {
+                Circle().fill(MehoTheme.accent).frame(width: 5.5, height: 5.5)
                 Text(privacy.text(notice))
-                    .font(.system(size: 13))
+                    .font(.system(size: 12))
                     .foregroundStyle(MehoTheme.secondary)
                 Spacer()
                 Button { controller.noticeBanner = nil } label: {
-                    LucideIconView(icon: .x, size: 14).foregroundStyle(MehoTheme.secondary)
+                    LucideIconView(icon: .x, size: 13).foregroundStyle(MehoTheme.secondary)
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.vertical, 9)
+            .padding(.vertical, 6)
             MehoHairline()
         }
 
         if let authURL = controller.tailscaleAuthURL, let url = URL(string: authURL) {
-            HStack(spacing: 10) {
-                LucideIconView(icon: .lock, size: 15).foregroundStyle(MehoTheme.accent)
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                LucideIconView(icon: .lock, size: 14).foregroundStyle(MehoTheme.accent)
+                VStack(alignment: .leading, spacing: 1) {
                     Text("Tailscale Authorization")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .lineLimit(1)
                     Text(privacy.url(authURL))
-                        .font(.system(size: 11.5, design: .monospaced))
+                        .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(MehoTheme.secondary)
                         .lineLimit(1)
                 }
                 Spacer()
                 Button { openURL(url) } label: {
-                    LucideIconView(icon: .externalLink, size: 15)
+                    LucideIconView(icon: .externalLink, size: 14)
                         .foregroundStyle(MehoTheme.accent)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open Tailscale Authorization URL")
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 6)
             MehoHairline()
         }
     }
@@ -200,32 +200,32 @@ struct MehoHomeView: View {
         let ratio = min(Double(phys) / Double(max(limit, 1)), 1.0)
         let memColor: Color = ratio > 0.80 ? MehoTheme.crimson : (ratio > 0.65 ? MehoTheme.amber : MehoTheme.accent)
 
-        return VStack(alignment: .leading, spacing: metrics.isCompactWidth ? 14 : 18) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 1.5) {
                     Text(controller.statusLabel)
-                        .font(.system(size: metrics.isCompactWidth ? 23 : 28, weight: .light))
+                        .font(.system(size: metrics.isCompactWidth ? 20 : 22, weight: .light))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .minimumScaleFactor(0.78)
                     heroStatusMeta
                 }
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 6)
 
-                HStack(spacing: metrics.isCompactWidth ? 8 : 14) {
-                    // Icon-led Auto On-Demand toggle (Lucide infinity) avoids text wrap on narrow viewports
+                HStack(spacing: 8) {
+                    // Icon-led Auto On-Demand toggle (Lucide infinity)
                     Button {
                         Task { await controller.setOnDemand(!controller.onDemandEnabled) }
                     } label: {
                         ZStack(alignment: .topTrailing) {
-                            LucideIconView(icon: .infinity, size: 16, strokeWidth: 1.85)
+                            LucideIconView(icon: .infinity, size: 15, strokeWidth: 1.85)
                                 .foregroundStyle(controller.onDemandEnabled ? MehoTheme.accent : MehoTheme.secondary)
-                                .frame(width: 36, height: 36)
+                                .frame(width: 32, height: 32)
                             if controller.onDemandEnabled {
                                 Circle()
                                     .fill(MehoTheme.accent)
-                                    .frame(width: 5, height: 5)
-                                    .offset(x: -5, y: 6)
+                                    .frame(width: 4.5, height: 4.5)
+                                    .offset(x: -4, y: 5)
                             }
                         }
                         .contentShape(Rectangle())
@@ -234,45 +234,15 @@ struct MehoHomeView: View {
                     .accessibilityLabel("Auto Reconnect")
                     .accessibilityValue(controller.onDemandEnabled ? "On" : "Off")
 
-                    Button {
-                        Task { await controller.toggleConnection() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if controller.isTransitioning {
-                                ProgressView()
-                                    .scaleEffect(0.75)
-                                    .tint(controller.isConnected ? MehoTheme.ink : Color.white)
-                            } else {
-                                LucideIconView(icon: .power, size: 15, strokeWidth: 2.0)
-                            }
-                            if !metrics.isCompactWidth {
-                                Text(controller.isConnected ? "Disconnect" : "Connect")
-                                    .font(.system(size: 14, weight: .medium))
-                                    .fixedSize()
-                            }
-                        }
-                        .padding(.horizontal, metrics.isCompactWidth ? 14 : 16)
-                        .frame(height: 36)
-                        .background(
-                            Capsule()
-                                .fill(controller.isConnected ? MehoTheme.subtleFill : MehoTheme.accent)
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(controller.isConnected ? MehoTheme.separator : Color.clear, lineWidth: 1)
-                        )
-                        .foregroundStyle(controller.isConnected ? MehoTheme.ink : Color.white)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(controller.isConnected ? "Disconnect VPN" : "Connect VPN")
+                    powerGlassButton
                 }
             }
 
-            // Quiet 3-column typographic telemetry strip separated only by vertical hairlines
-            HStack(spacing: 0) {
+            // Tight Japanese-style 3-column typographic telemetry strip
+            HStack(alignment: .center, spacing: 0) {
                 telemetryColumn(
                     icon: .arrowDown,
-                    label: metrics.isUltraCompact ? nil : "DOWN",
+                    accessibilityLabel: "Download",
                     value: MehoFormat.speed(controller.tunnelStatus.downSpeed),
                     detail: metrics.isCompactWidth
                         ? MehoFormat.bytes(controller.tunnelStatus.downTotal)
@@ -281,82 +251,129 @@ struct MehoHomeView: View {
                 verticalRule
                 telemetryColumn(
                     icon: .arrowUp,
-                    label: metrics.isUltraCompact ? nil : "UP",
+                    accessibilityLabel: "Upload",
                     value: MehoFormat.speed(controller.tunnelStatus.upSpeed),
                     detail: metrics.isCompactWidth
                         ? MehoFormat.bytes(controller.tunnelStatus.upTotal)
                         : "Total \(MehoFormat.bytes(controller.tunnelStatus.upTotal))"
                 )
-                .padding(.leading, metrics.isCompactWidth ? 10 : 16)
+                .padding(.leading, metrics.isCompactWidth ? 9 : 14)
                 verticalRule
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
                         LucideIconView(icon: .cpu, size: 11.5, strokeWidth: 1.8)
                             .foregroundStyle(MehoTheme.secondary)
-                        if !metrics.isUltraCompact {
-                            Text(metrics.isCompactWidth ? "MEM" : "MEMORY")
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .tracking(0.4)
-                                .foregroundStyle(MehoTheme.secondary)
-                                .lineLimit(1)
-                        }
+                            .accessibilityLabel("Memory")
                         Spacer(minLength: 2)
                         Button {
                             Task { await controller.triggerGC() }
                         } label: {
-                            LucideIconView(icon: .sparkles, size: 12.5, strokeWidth: 1.8)
+                            LucideIconView(icon: .sparkles, size: 11.5, strokeWidth: 1.8)
                                 .foregroundStyle(controller.isConnected ? MehoTheme.secondary : MehoTheme.secondary.opacity(0.35))
-                                .frame(width: 24, height: 20)
+                                .frame(width: 22, height: 14)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .disabled(!controller.isConnected)
                         .accessibilityLabel("Run Go Garbage Collection")
                     }
+                    .frame(height: 13)
                     Text(MehoFormat.megabytes(phys))
-                        .font(.system(size: metrics.isCompactWidth ? 15 : 17, weight: .light, design: .monospaced))
+                        .font(.system(size: metrics.isCompactWidth ? 14 : 15.5, weight: .light, design: .monospaced))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.72)
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Rectangle().fill(MehoTheme.separator)
-                            Rectangle()
-                                .fill(memColor)
-                                .frame(width: max(geo.size.width * ratio, controller.isConnected ? 4 : 0))
+                    HStack(spacing: 5) {
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(MehoTheme.separator)
+                                Capsule()
+                                    .fill(memColor)
+                                    .frame(width: max(geo.size.width * ratio, controller.isConnected ? 4 : 0))
+                            }
                         }
+                        .frame(height: 2.5)
+                        Text("/ 50 MB")
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(MehoTheme.secondary)
+                            .lineLimit(1)
+                            .fixedSize()
                     }
-                    .frame(height: 3)
-                    Text(metrics.isCompactWidth ? "/ 50 MB" : "of 50 MB Jetsam limit")
-                        .font(.system(size: 11))
-                        .foregroundStyle(MehoTheme.secondary)
-                        .lineLimit(1)
                 }
-                .padding(.leading, metrics.isCompactWidth ? 10 : 16)
+                .padding(.leading, metrics.isCompactWidth ? 9 : 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.vertical, metrics.isCompactWidth ? 16 : 20)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private var powerGlassButton: some View {
+        let iconColor: Color = controller.isConnected ? MehoTheme.accent : MehoTheme.ink
+        let glyph = Group {
+            if controller.isTransitioning {
+                ProgressView()
+                    .scaleEffect(0.72)
+                    .tint(iconColor)
+            } else {
+                LucideIconView(icon: .power, size: 16, strokeWidth: 2.0)
+                    .foregroundStyle(iconColor)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .contentShape(Circle())
+
+        if #available(iOS 26.0, *) {
+            Button {
+                Task { await controller.toggleConnection() }
+            } label: {
+                glyph
+            }
+            .buttonStyle(.plain)
+            .glassEffect(
+                controller.isConnected
+                    ? .clear.tint(MehoTheme.accent.opacity(0.34)).interactive()
+                    : .clear.interactive(),
+                in: .circle
+            )
+            .accessibilityLabel(controller.isConnected ? "Disconnect VPN" : "Connect VPN")
+        } else {
+            Button {
+                Task { await controller.toggleConnection() }
+            } label: {
+                glyph
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                controller.isConnected ? MehoTheme.accent.opacity(0.45) : MehoTheme.separator,
+                                lineWidth: 0.75
+                            )
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(controller.isConnected ? "Disconnect VPN" : "Connect VPN")
+        }
     }
 
     private var heroStatusMeta: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 3.5) {
-                LucideIconView(icon: .globe, size: 11.5, strokeWidth: 1.8)
+        HStack(spacing: 7) {
+            HStack(spacing: 3) {
+                LucideIconView(icon: .globe, size: 10.5, strokeWidth: 1.8)
                 Text(metrics.isCompactWidth
                      ? controller.ruleSwitches.countryMode.rawValue.uppercased()
                      : controller.ruleSwitches.countryMode.shortLabel)
                     .lineLimit(1)
             }
             if controller.isConnected {
-                HStack(spacing: 3.5) {
-                    LucideIconView(icon: .clock, size: 11.5, strokeWidth: 1.8)
+                HStack(spacing: 3) {
+                    LucideIconView(icon: .clock, size: 10.5, strokeWidth: 1.8)
                     Text(MehoFormat.uptime(controller.tunnelStatus.uptimeSeconds))
                         .monospacedDigit()
                         .lineLimit(1)
                 }
-                HStack(spacing: 3) {
-                    LucideIconView(icon: .arrowUpDown, size: 11.5, strokeWidth: 1.8)
+                HStack(spacing: 2.5) {
+                    LucideIconView(icon: .arrowUpDown, size: 10.5, strokeWidth: 1.8)
                     Text("\(controller.tunnelStatus.connectionsCount)")
                         .monospacedDigit()
                         .lineLimit(1)
@@ -366,41 +383,34 @@ struct MehoHomeView: View {
                     .lineLimit(1)
             }
         }
-        .font(.system(size: 12))
+        .font(.system(size: 11))
         .foregroundStyle(MehoTheme.secondary)
     }
 
-    private func telemetryColumn(icon: MehoIcon, label: String?, value: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                LucideIconView(icon: icon, size: 11.5, strokeWidth: 1.8)
-                    .foregroundStyle(MehoTheme.secondary)
-                if let label {
-                    Text(label)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .tracking(0.4)
-                        .foregroundStyle(MehoTheme.secondary)
-                        .lineLimit(1)
-                }
-            }
+    private func telemetryColumn(icon: MehoIcon, accessibilityLabel: String, value: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            LucideIconView(icon: icon, size: 11.5, strokeWidth: 1.8)
+                .foregroundStyle(MehoTheme.secondary)
+                .frame(height: 13, alignment: .leading)
+                .accessibilityLabel(accessibilityLabel)
             Text(value)
-                .font(.system(size: metrics.isCompactWidth ? 15 : 17, weight: .light, design: .monospaced))
+                .font(.system(size: metrics.isCompactWidth ? 14 : 15.5, weight: .light, design: .monospaced))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
             Text(detail)
-                .font(.system(size: 11))
+                .font(.system(size: 10.5))
                 .foregroundStyle(MehoTheme.secondary)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.trailing, metrics.isCompactWidth ? 8 : 12)
+        .padding(.trailing, metrics.isCompactWidth ? 7 : 10)
     }
 
     private var verticalRule: some View {
         Rectangle()
             .fill(MehoTheme.separator)
-            .frame(width: MehoTheme.hairline, height: 46)
+            .frame(width: MehoTheme.hairline, height: 36)
     }
 
     private var modePicker: some View {

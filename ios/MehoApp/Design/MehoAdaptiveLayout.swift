@@ -57,7 +57,7 @@ struct MehoViewportMetrics: Equatable {
     )
 
     var headerContentHeight: CGFloat {
-        hasWindowControls ? 44 : (isCompactWidth ? 46 : 50)
+        hasWindowControls ? 38 : (isCompactWidth ? 36 : 40)
     }
 
     var heroLeadingInset: CGFloat {

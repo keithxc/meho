@@ -20,9 +20,9 @@ struct MehoPrivacyToggleButton: View {
                 }
             }
         } label: {
-            LucideIconView(icon: privacy.isMasked ? .eyeOff : .eye, size: compact ? 15 : 16)
+            LucideIconView(icon: privacy.isMasked ? .eyeOff : .eye, size: compact ? 14 : 15)
                 .foregroundStyle(privacy.isMasked ? MehoTheme.secondary : MehoTheme.accent)
-                .frame(width: compact ? 32 : 36, height: compact ? 32 : 36)
+                .frame(width: compact ? 28 : 30, height: compact ? 28 : 30)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
