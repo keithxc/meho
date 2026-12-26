@@ -12,7 +12,10 @@ enum MihoPaths {
     }
 
     static var homeDirURL: URL {
-        let url = sharedContainerURL.appendingPathComponent("miho", isDirectory: true)
+        let url = sharedContainerURL
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("Application Support", isDirectory: true)
+            .appendingPathComponent("miho", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
