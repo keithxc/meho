@@ -32,6 +32,15 @@ enum MehoIcon: String, CaseIterable {
     case lock
     case eye
     case eyeOff
+    case chevronUp
+    case gauge
+    case infinity
+    case clock
+    case arrowUpDown
+    case database
+    case listFilter
+    case arrowUpRight
+    case save
 }
 
 struct LucideIconView: View {
@@ -317,6 +326,72 @@ private struct LucideIconShape: Shape {
                 clockwise: false
             )
             line(2, 2, 22, 22)
+
+        case .chevronUp:
+            p.move(to: pt(18, 15))
+            p.addLine(to: pt(12, 9))
+            p.addLine(to: pt(6, 15))
+
+        case .gauge:
+            line(12, 14, 16, 10)
+            p.addArc(
+                center: pt(12, 14),
+                radius: 9 * min(sx, sy),
+                startAngle: .degrees(150),
+                endAngle: .degrees(30),
+                clockwise: false
+            )
+
+        case .infinity:
+            p.move(to: pt(6, 16))
+            p.addCurve(to: pt(18, 8), control1: pt(11, 16), control2: pt(13, 8))
+            p.addArc(center: pt(18, 12), radius: 4 * min(sx, sy), startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
+            p.addCurve(to: pt(6, 8), control1: pt(13, 16), control2: pt(11, 8))
+            p.addArc(center: pt(6, 12), radius: 4 * min(sx, sy), startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: true)
+
+        case .clock:
+            circle(12, 12, 10)
+            p.move(to: pt(12, 6))
+            p.addLine(to: pt(12, 12))
+            p.addLine(to: pt(16, 14))
+
+        case .arrowUpDown:
+            p.move(to: pt(21, 16)); p.addLine(to: pt(17, 20)); p.addLine(to: pt(13, 16))
+            line(17, 20, 17, 4)
+            p.move(to: pt(3, 8)); p.addLine(to: pt(7, 4)); p.addLine(to: pt(11, 8))
+            line(7, 4, 7, 20)
+
+        case .database:
+            p.addEllipse(in: CGRect(x: rect.minX + 3 * sx, y: rect.minY + 2 * sy, width: 18 * sx, height: 6 * sy))
+            p.move(to: pt(3, 5))
+            p.addLine(to: pt(3, 19))
+            p.addCurve(to: pt(21, 19), control1: pt(3, 22.8), control2: pt(21, 22.8))
+            p.addLine(to: pt(21, 5))
+            p.move(to: pt(3, 12))
+            p.addCurve(to: pt(21, 12), control1: pt(3, 15.8), control2: pt(21, 15.8))
+
+        case .listFilter:
+            line(3, 6, 21, 6)
+            line(7, 12, 17, 12)
+            line(10, 18, 14, 18)
+
+        case .arrowUpRight:
+            line(7, 17, 17, 7)
+            p.move(to: pt(7, 7)); p.addLine(to: pt(17, 7)); p.addLine(to: pt(17, 17))
+
+        case .save:
+            p.move(to: pt(15.2, 3))
+            p.addLine(to: pt(5, 3))
+            p.addQuadCurve(to: pt(3, 5), control: pt(3, 3))
+            p.addLine(to: pt(3, 19))
+            p.addQuadCurve(to: pt(5, 21), control: pt(3, 21))
+            p.addLine(to: pt(19, 21))
+            p.addQuadCurve(to: pt(21, 19), control: pt(21, 21))
+            p.addLine(to: pt(21, 8.8))
+            p.addLine(to: pt(15.2, 3))
+            p.closeSubpath()
+            roundedRect(7, 13, 10, 8, 1)
+            roundedRect(7, 3, 8, 5, 1)
         }
 
         return p

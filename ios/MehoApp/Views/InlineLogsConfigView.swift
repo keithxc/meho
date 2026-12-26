@@ -16,6 +16,7 @@ enum LogLevelFilter: String, CaseIterable {
 struct InlineLogsConfigView: View {
     @ObservedObject var controller: VPNController
     @EnvironmentObject private var privacy: MehoPrivacyStore
+    @Environment(\.mehoMetrics) private var metrics
 
     @State private var logsExpanded = false
     @State private var configExpanded = false
@@ -42,12 +43,12 @@ struct InlineLogsConfigView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Live logs hairline section
+            // Live logs hairline section (icon actions avoid wrapping on iPhone / Duo)
             MehoSectionHeader("LIVE LOGS", subtitle: "\(filteredLogs.count)") {
-                HStack(spacing: 14) {
+                HStack(spacing: 4) {
                     logLevelPicker
 
-                    Button("Copy") {
+                    Button {
                         let dump = filteredLogs.map {
                             "[\($0.timestamp)] [\($0.level.uppercased())] \(privacy.text($0.message))"
                         }.joined(separator: "\n")
@@ -55,24 +56,36 @@ struct InlineLogsConfigView: View {
                         controller.noticeBanner = privacy.isMasked
                             ? "Copied \(filteredLogs.count) redacted log lines"
                             : "Copied \(filteredLogs.count) log lines"
+                    } label: {
+                        LucideIconView(icon: .copy, size: 15)
+                            .foregroundStyle(MehoTheme.secondary)
+                            .frame(width: 30, height: 32)
+                            .contentShape(Rectangle())
                     }
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(MehoTheme.secondary)
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Copy Logs")
 
-                    Button("Clear") {
+                    Button {
                         Task { await controller.clearLogs() }
+                    } label: {
+                        LucideIconView(icon: .trash2, size: 15)
+                            .foregroundStyle(MehoTheme.secondary)
+                            .frame(width: 30, height: 32)
+                            .contentShape(Rectangle())
                     }
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(MehoTheme.secondary)
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Clear Logs")
 
-                    Button(logsExpanded ? "Collapse" : "Expand") {
+                    Button {
                         withAnimation(.easeInOut(duration: 0.16)) { logsExpanded.toggle() }
+                    } label: {
+                        LucideIconView(icon: logsExpanded ? .chevronUp : .chevronDown, size: 15.5)
+                            .foregroundStyle(MehoTheme.accent)
+                            .frame(width: 30, height: 32)
+                            .contentShape(Rectangle())
                     }
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(MehoTheme.accent)
                     .buttonStyle(.plain)
+                    .accessibilityLabel(logsExpanded ? "Collapse Logs" : "Expand Logs")
                 }
             }
             MehoHairline()
@@ -96,16 +109,17 @@ struct InlineLogsConfigView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 6) {
                         ForEach(previewSlice) { entry in
-                            HStack(alignment: .top, spacing: 8) {
+                            HStack(alignment: .top, spacing: 6) {
                                 Text(entry.timestamp)
-                                    .font(.system(size: 11, design: .monospaced))
+                                    .font(.system(size: 10.5, design: .monospaced))
                                     .foregroundStyle(MehoTheme.secondary)
+                                    .fixedSize()
                                 Text(entry.level.prefix(4).uppercased())
-                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(levelColor(entry.level))
-                                    .frame(width: 34, alignment: .leading)
+                                    .frame(width: 30, alignment: .leading)
                                 Text(privacy.text(entry.message))
-                                    .font(.system(size: 11.5, design: .monospaced))
+                                    .font(.system(size: 11, design: .monospaced))
                                     .foregroundStyle(MehoTheme.ink.opacity(0.88))
                                     .textSelection(.enabled)
                             }
@@ -118,36 +132,47 @@ struct InlineLogsConfigView: View {
             MehoHairline()
 
             // Advanced YAML / URL Import collapsible section
+            let lineCount = controller.configText.split(separator: "\n", omittingEmptySubsequences: false).count
             MehoSectionHeader(
-                "RAW YAML & IMPORT",
-                subtitle: controller.configDirty ? "Unsaved changes" : "\(controller.configText.split(separator: "\n", omittingEmptySubsequences: false).count) lines"
+                "RAW YAML",
+                subtitle: controller.configDirty ? "Unsaved" : (metrics.isCompactWidth ? "\(lineCount)L" : "\(lineCount) lines")
             ) {
-                HStack(spacing: 14) {
+                HStack(spacing: 4) {
                     if configExpanded {
                         if privacy.isMasked {
-                            Button("Reveal to Edit") {
-                                withAnimation(.easeInOut(duration: 0.16)) {
-                                    privacy.reveal()
-                                }
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.16)) { privacy.reveal() }
+                            } label: {
+                                LucideIconView(icon: .eye, size: 15.5)
+                                    .foregroundStyle(MehoTheme.accent)
+                                    .frame(width: 32, height: 32)
+                                    .contentShape(Rectangle())
                             }
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(MehoTheme.accent)
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Reveal to Edit YAML")
                         } else {
-                            Button(controller.isConnected ? "Save & Reload" : "Save") {
+                            Button {
                                 Task { await controller.saveAndReload() }
+                            } label: {
+                                LucideIconView(icon: .save, size: 15.5)
+                                    .foregroundStyle(MehoTheme.accent)
+                                    .frame(width: 32, height: 32)
+                                    .contentShape(Rectangle())
                             }
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(MehoTheme.accent)
                             .buttonStyle(.plain)
+                            .accessibilityLabel(controller.isConnected ? "Save and Reload YAML" : "Save YAML")
                         }
                     }
-                    Button(configExpanded ? "Hide" : (privacy.isMasked ? "Preview" : "Edit")) {
+                    Button {
                         withAnimation(.easeInOut(duration: 0.16)) { configExpanded.toggle() }
+                    } label: {
+                        LucideIconView(icon: configExpanded ? .chevronUp : .chevronDown, size: 15.5)
+                            .foregroundStyle(MehoTheme.secondary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
                     }
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(MehoTheme.secondary)
                     .buttonStyle(.plain)
+                    .accessibilityLabel(configExpanded ? "Hide YAML" : "Show YAML")
                 }
             }
             MehoHairline()
@@ -157,9 +182,10 @@ struct InlineLogsConfigView: View {
                     HStack(spacing: 8) {
                         LucideIconView(icon: .eyeOff, size: 14)
                             .foregroundStyle(MehoTheme.secondary)
-                        Text("IPs, domains, ports & keys are masked. Tap Reveal to edit raw YAML.")
+                        Text("IPs, domains, ports & keys masked · tap eye to edit")
                             .font(.system(size: 12))
                             .foregroundStyle(MehoTheme.secondary)
+                            .lineLimit(2)
                         Spacer()
                     }
                     .padding(.vertical, 10)
@@ -167,7 +193,7 @@ struct InlineLogsConfigView: View {
 
                     ScrollView {
                         Text(privacy.yaml(controller.configText))
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(.system(size: 11.5, design: .monospaced))
                             .foregroundStyle(MehoTheme.ink.opacity(0.85))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 10)
@@ -175,7 +201,7 @@ struct InlineLogsConfigView: View {
                     .frame(minHeight: 220, maxHeight: 340)
                     MehoHairline()
                 } else {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 6) {
                         TextField("Subscription / clash_qr_server URL", text: $importURLText)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -183,30 +209,50 @@ struct InlineLogsConfigView: View {
                             .font(.system(size: 13))
                             .padding(.vertical, 11)
 
-                        Button(controller.isImportingURL ? "Fetching…" : "Fetch") {
+                        Button {
                             Task { await controller.importConfigFromURL(importURLText) }
+                        } label: {
+                            Group {
+                                if controller.isImportingURL {
+                                    ProgressView().scaleEffect(0.68)
+                                } else {
+                                    LucideIconView(icon: .download, size: 15.5)
+                                        .foregroundStyle(importURLText.trimmingCharacters(in: .whitespaces).isEmpty
+                                                         ? MehoTheme.secondary.opacity(0.35)
+                                                         : MehoTheme.accent)
+                                }
+                            }
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
                         }
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(MehoTheme.accent)
                         .buttonStyle(.plain)
                         .disabled(controller.isImportingURL || importURLText.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityLabel("Fetch YAML from URL")
 
-                        Button("Paste") {
+                        Button {
                             if let clip = UIPasteboard.general.string, !clip.isEmpty {
                                 controller.configText = clip
                                 controller.configDirty = true
                                 controller.syncParsedConfigState()
                                 controller.noticeBanner = "Pasted YAML — tap Save to apply"
                             }
+                        } label: {
+                            LucideIconView(icon: .clipboard, size: 15)
+                                .foregroundStyle(MehoTheme.secondary)
+                                .frame(width: 32, height: 32)
+                                .contentShape(Rectangle())
                         }
-                        .font(.system(size: 13))
-                        .foregroundStyle(MehoTheme.secondary)
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Paste YAML from Clipboard")
 
-                        Button("File") { showFileImporter = true }
-                            .font(.system(size: 13))
-                            .foregroundStyle(MehoTheme.secondary)
-                            .buttonStyle(.plain)
+                        Button { showFileImporter = true } label: {
+                            LucideIconView(icon: .folderOpen, size: 15)
+                                .foregroundStyle(MehoTheme.secondary)
+                                .frame(width: 32, height: 32)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Import YAML File")
                     }
                     MehoHairline()
 
@@ -221,7 +267,7 @@ struct InlineLogsConfigView: View {
                     .font(.system(size: 12, design: .monospaced))
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                    .frame(minHeight: 300)
+                    .frame(minHeight: 280)
                     .padding(.vertical, 8)
                     MehoHairline()
                 }
@@ -242,14 +288,21 @@ struct InlineLogsConfigView: View {
             selection: logFilter,
             onSelect: { logFilter = $0 }
         ) {
-            HStack(spacing: 4) {
-                Text(logFilter.title)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(MehoTheme.secondary)
-                LucideIconView(icon: .chevronDown, size: 11)
-                    .foregroundStyle(MehoTheme.secondary)
+            HStack(spacing: 3) {
+                LucideIconView(icon: .listFilter, size: 14)
+                    .foregroundStyle(logFilter == .all ? MehoTheme.secondary : MehoTheme.accent)
+                if !metrics.isUltraCompact {
+                    Text(logFilter.title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(logFilter == .all ? MehoTheme.secondary : MehoTheme.accent)
+                        .fixedSize()
+                }
             }
+            .frame(minHeight: 32)
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
         }
+        .accessibilityLabel("Log Level Filter: \(logFilter.title)")
     }
 
     private func levelColor(_ level: String) -> Color {

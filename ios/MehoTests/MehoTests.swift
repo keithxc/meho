@@ -147,4 +147,99 @@ final class MehoTests: XCTestCase {
         XCTAssertFalse(redactedYAML.contains("abcdef"))
         XCTAssertTrue(redactedYAML.contains("Edge-1"))
     }
+
+    func testAdaptiveViewportMetricsAcrossPadWindowedPhoneAndDuo() {
+        // 1. Maximized full-screen iPad (display R-corner 9.5pt only -> no traffic lights)
+        let padFull = MehoViewportMetrics.resolve(
+            isPhone: false,
+            windowSize: CGSize(width: 744, height: 1133),
+            screenSize: CGSize(width: 744, height: 1133),
+            safeArea: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0),
+            isRTL: false,
+            barRegion: NSDirectionalEdgeInsets(top: 24, leading: 9.5, bottom: 0, trailing: 9.5),
+            barTopOverride: 24
+        )
+        XCTAssertFalse(padFull.hasWindowControls)
+        XCTAssertEqual(padFull.headerLeadingInset, 20)
+        XCTAssertTrue(padFull.usesTwoColumnRules)
+        XCTAssertFalse(padFull.isCompactWidth)
+
+        // 2. Narrow tiled iPadOS 27 non-fullscreen window with top-left traffic lights (leading=66)
+        let padTiled = MehoViewportMetrics.resolve(
+            isPhone: false,
+            windowSize: CGSize(width: 417, height: 1133),
+            screenSize: CGSize(width: 744, height: 1133),
+            safeArea: UIEdgeInsets(top: 32, left: 0, bottom: 20, right: 0),
+            isRTL: false,
+            barRegion: NSDirectionalEdgeInsets(top: 34, leading: 66, bottom: 0, trailing: 9.5),
+            barTopOverride: 34
+        )
+        XCTAssertTrue(padTiled.hasWindowControls)
+        XCTAssertEqual(padTiled.headerLeadingInset, 70)
+        XCTAssertEqual(padTiled.headerTopPad, 2)
+        XCTAssertTrue(padTiled.isCompactWidth)
+        XCTAssertTrue(padTiled.isTightHeader)
+        XCTAssertFalse(padTiled.usesTwoColumnRules)
+
+        // 3. Mid-screen floating iPad window (safeArea.top == 0, traffic lights leading=66)
+        let padFloating = MehoViewportMetrics.resolve(
+            isPhone: false,
+            windowSize: CGSize(width: 680, height: 780),
+            screenSize: CGSize(width: 1024, height: 1366),
+            safeArea: .zero,
+            isRTL: false,
+            barRegion: NSDirectionalEdgeInsets(top: 2, leading: 66, bottom: 0, trailing: 9.5),
+            barTopOverride: 2
+        )
+        XCTAssertTrue(padFloating.hasWindowControls)
+        XCTAssertEqual(padFloating.headerLeadingInset, 70)
+        XCTAssertTrue(padFloating.usesTwoColumnRules)
+
+        // 4. Standard iPhone portrait (393×852)
+        let iphone = MehoViewportMetrics.resolve(
+            isPhone: true,
+            windowSize: CGSize(width: 393, height: 852),
+            screenSize: CGSize(width: 393, height: 852),
+            safeArea: UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0),
+            isRTL: false,
+            barRegion: nil
+        )
+        XCTAssertFalse(iphone.hasWindowControls)
+        XCTAssertTrue(iphone.isCompactWidth)
+        XCTAssertTrue(iphone.isTightHeader)
+        XCTAssertFalse(iphone.reclaimsDuoOuterLowerWidth)
+        XCTAssertFalse(iphone.usesTwoColumnRules)
+
+        // 5. Folded iPhone Duo outer portrait (466×678, top-right camera+clock island width=84)
+        let duoFolded = MehoViewportMetrics.resolve(
+            isPhone: true,
+            windowSize: CGSize(width: 466, height: 678),
+            screenSize: CGSize(width: 466, height: 678),
+            safeArea: UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84),
+            isRTL: false,
+            barRegion: nil
+        )
+        XCTAssertTrue(duoFolded.reclaimsDuoOuterLowerWidth)
+        XCTAssertEqual(duoFolded.headerTrailingInset, 94)
+        XCTAssertEqual(duoFolded.heroTrailingInset, 94)
+        XCTAssertEqual(duoFolded.bodyHorizontalInset, 16)
+        XCTAssertTrue(duoFolded.isCompactWidth)
+        XCTAssertFalse(duoFolded.usesTwoColumnRules)
+
+        // 6. Unfolded iPhone Duo inner screen (669×951, 55pt R-corners -> regular 2-column workbench)
+        let duoUnfolded = MehoViewportMetrics.resolve(
+            isPhone: true,
+            windowSize: CGSize(width: 669, height: 951),
+            screenSize: CGSize(width: 669, height: 951),
+            safeArea: UIEdgeInsets(top: 16, left: 0, bottom: 20, right: 0),
+            isRTL: false,
+            barRegion: nil
+        )
+        XCTAssertFalse(duoUnfolded.hasWindowControls)
+        XCTAssertFalse(duoUnfolded.reclaimsDuoOuterLowerWidth)
+        XCTAssertEqual(duoUnfolded.headerTopPad, 6)
+        XCTAssertEqual(duoUnfolded.headerLeadingInset, 20)
+        XCTAssertFalse(duoUnfolded.isCompactWidth)
+        XCTAssertTrue(duoUnfolded.usesTwoColumnRules)
+    }
 }

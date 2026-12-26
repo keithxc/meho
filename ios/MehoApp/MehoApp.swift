@@ -8,16 +8,14 @@ struct MehoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
-                MehoHomeView(controller: controller)
-            }
-            .environmentObject(privacy)
-            .tint(MehoTheme.accent)
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .background {
-                    privacy.hide()
+            MehoHomeView(controller: controller)
+                .environmentObject(privacy)
+                .tint(MehoTheme.accent)
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .background {
+                        privacy.hide()
+                    }
                 }
-            }
         }
     }
 }

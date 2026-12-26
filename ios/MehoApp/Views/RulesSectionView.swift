@@ -2,35 +2,40 @@ import SwiftUI
 
 struct RulesSectionView: View {
     @ObservedObject var controller: VPNController
+    @Environment(\.mehoMetrics) private var metrics
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             MehoSectionHeader(
                 "ROUTING & GEOIP",
-                subtitle: controller.geoIPSize.map { "geoip.metadb · \(MehoFormat.bytes($0))" } ?? "geoip.metadb missing"
+                subtitle: geoSubtitle
             ) {
                 Button {
                     Task { await controller.downloadGeoDatabases() }
                 } label: {
-                    HStack(spacing: 4) {
+                    Group {
                         if controller.isDownloadingGeo {
-                            ProgressView().scaleEffect(0.65)
+                            ProgressView().scaleEffect(0.68)
+                        } else {
+                            LucideIconView(icon: .download, size: 15.5)
+                                .foregroundStyle(MehoTheme.secondary)
                         }
-                        Text(controller.isDownloadingGeo ? "Updating…" : "Update GeoDB")
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(MehoTheme.secondary)
                     }
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(controller.isDownloadingGeo)
+                .accessibilityLabel("Update Geo Databases")
             }
             MehoHairline()
 
             // Country direct GeoIP row with Silex concentric anchored popover
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Country Direct Database")
+                    Text(metrics.isCompactWidth ? "Country Direct" : "Country Direct Database")
                         .font(.system(size: 15))
+                        .lineLimit(1)
                     Text(controller.ruleSwitches.countryMode.subtitle)
                         .font(.system(size: 12))
                         .foregroundStyle(MehoTheme.secondary)
@@ -42,11 +47,11 @@ struct RulesSectionView: View {
             .frame(minHeight: 54)
             MehoHairline()
 
-            // Flat hairline-separated built-in rule rows (2 columns on wide iPad, 1 on narrow)
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 320), spacing: 28)],
-                spacing: 0
-            ) {
+            // Flat hairline-separated built-in rule rows (2 columns on iPad/unfolded Duo, 1 on compact)
+            let columns = metrics.usesTwoColumnRules
+                ? [GridItem(.flexible(), spacing: 28), GridItem(.flexible(), spacing: 28)]
+                : [GridItem(.flexible())]
+            LazyVGrid(columns: columns, spacing: 0) {
                 ruleRow("Tailscale Private Net", "100.64/10 + MagicDNS → TAILNET", isOn: controller.ruleSwitches.tailnetSplit) { val in
                     var next = controller.ruleSwitches; next.tailnetSplit = val
                     Task { await controller.applyRuleSwitches(next) }
@@ -79,36 +84,45 @@ struct RulesSectionView: View {
         }
     }
 
+    private var geoSubtitle: String {
+        if let size = controller.geoIPSize {
+            return metrics.isCompactWidth ? MehoFormat.bytes(size) : "geoip.metadb · \(MehoFormat.bytes(size))"
+        }
+        return metrics.isCompactWidth ? "Missing" : "geoip.metadb missing"
+    }
+
     private var countryPicker: some View {
-        let options = CountryDirectMode.allCases.map { mode in
+        let mode = controller.ruleSwitches.countryMode
+        let options = CountryDirectMode.allCases.map { item in
             MehoPopoverOption(
-                value: mode,
-                title: mode.title,
-                subtitle: mode.subtitle,
-                icon: mode == .none ? .zap : .globe
+                value: item,
+                title: item.title,
+                subtitle: item.subtitle,
+                icon: item == .none ? .zap : .globe
             )
         }
         return MehoAnchoredPicker(
             title: "Country Direct GeoIP",
             note: "Uses offline geoip.metadb ISO country codes; hot-reloads immediately.",
             options: options,
-            selection: controller.ruleSwitches.countryMode,
-            onSelect: { mode in
+            selection: mode,
+            onSelect: { picked in
                 var next = controller.ruleSwitches
-                next.countryMode = mode
-                if mode != .cn && next.cnAppsDirect {
+                next.countryMode = picked
+                if picked != .cn && next.cnAppsDirect {
                     next.cnAppsDirect = false
-                } else if mode == .cn {
+                } else if picked == .cn {
                     next.cnAppsDirect = true
                 }
                 Task { await controller.applyRuleSwitches(next) }
             }
         ) {
-            HStack(spacing: 5) {
-                Text(controller.ruleSwitches.countryMode.title)
-                    .font(.system(size: 14, weight: .medium))
+            HStack(spacing: 4) {
+                Text(metrics.isCompactWidth ? mode.shortLabel : mode.title)
+                    .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(MehoTheme.accent)
-                LucideIconView(icon: .chevronDown, size: 13)
+                    .fixedSize()
+                LucideIconView(icon: .chevronDown, size: 12.5)
                     .foregroundStyle(MehoTheme.accent)
             }
             .frame(minHeight: 40)

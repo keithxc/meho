@@ -21,6 +21,7 @@ struct MehoPopoverOption<Value: Hashable>: Identifiable {
 /// 8pt body inset with concentric 10pt inner option pills and accent border + checkmark.
 struct MehoAnchoredPicker<Value: Hashable, Trigger: View>: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.mehoMetrics) private var metrics
     let title: String
     let note: String?
     let options: [MehoPopoverOption<Value>]
@@ -89,14 +90,28 @@ struct MehoAnchoredPicker<Value: Hashable, Trigger: View>: View {
                     .frame(height: 1)
             }
 
-            VStack(spacing: 4) {
-                ForEach(options) { option in
-                    optionRow(option)
+            Group {
+                if options.count > 6 {
+                    ScrollView {
+                        VStack(spacing: 4) {
+                            ForEach(options) { option in
+                                optionRow(option)
+                            }
+                        }
+                        .padding(8)
+                    }
+                    .frame(maxHeight: min(380, max(220, metrics.windowSize.height * 0.58)))
+                } else {
+                    VStack(spacing: 4) {
+                        ForEach(options) { option in
+                            optionRow(option)
+                        }
+                    }
+                    .padding(8)
                 }
             }
-            .padding(8)
         }
-        .frame(width: hasSubtitles ? 320 : 256)
+        .frame(width: min(hasSubtitles ? 312 : 244, max(220, metrics.windowSize.width - 28)))
         .background(MehoTheme.popoverSurface(scheme))
         .clipShape(RoundedRectangle(cornerRadius: MehoTheme.cardRadius, style: .continuous))
         .overlay(
