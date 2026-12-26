@@ -2,7 +2,6 @@ import SwiftUI
 
 struct NodesSectionView: View {
     @ObservedObject var controller: VPNController
-    @Environment(\.colorScheme) private var scheme
 
     let onAddVLESS: () -> Void
     let onEditVLESS: (EditableVLESSNode) -> Void
@@ -21,72 +20,79 @@ struct NodesSectionView: View {
     }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 14)], spacing: 14) {
-            vlessCard
-            tailscaleCard
-        }
-    }
-
-    private var vlessCard: some View {
-        MehoCard {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    LucideIconView(icon: .globe, size: 16).foregroundStyle(MehoTheme.accent)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("VLESS Nodes (PROXY)")
-                            .font(.system(size: 14.5, weight: .semibold))
-                        if let active = proxyGroup?.now {
-                            Text("\(proxyGroup?.type ?? "Group") · Active: \(active)")
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer()
-                    Button {
-                        if let group = proxyGroup {
-                            Task { await controller.testGroupDelays(group) }
+        VStack(alignment: .leading, spacing: 0) {
+            // VLESS section
+            MehoSectionHeader(
+                "VLESS · PROXY",
+                subtitle: proxyGroup.map { "\($0.type) · \($0.now ?? "-")" }
+            ) {
+                HStack(spacing: 16) {
+                    Button("Ping All") {
+                        if let g = proxyGroup {
+                            Task { await controller.testGroupDelays(g) }
                         } else {
                             Task { await controller.testAllNodes() }
                         }
-                    } label: {
-                        HStack(spacing: 4) {
-                            LucideIconView(icon: .zap, size: 12.5)
-                            Text("Ping").font(.system(size: 12, weight: .semibold))
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(MehoTheme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .foregroundStyle(MehoTheme.accent)
                     }
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(controller.isConnected ? MehoTheme.secondary : MehoTheme.secondary.opacity(0.35))
                     .buttonStyle(.plain)
                     .disabled(!controller.isConnected)
 
-                    Button(action: onAddVLESS) {
-                        HStack(spacing: 4) {
-                            LucideIconView(icon: .plus, size: 13)
-                            Text("Add").font(.system(size: 12, weight: .semibold))
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(MehoTheme.emerald.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .foregroundStyle(MehoTheme.emerald)
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                if controller.editableVLESSNodes.isEmpty {
-                    Text("No VLESS nodes yet — tap Add to paste a vless:// link.")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 6)
-                } else {
-                    VStack(spacing: 8) {
-                        ForEach(controller.editableVLESSNodes) { node in
-                            vlessRow(node)
-                        }
-                    }
+                    Button("+ Add", action: onAddVLESS)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(MehoTheme.accent)
+                        .buttonStyle(.plain)
                 }
             }
+            MehoHairline()
+
+            if controller.editableVLESSNodes.isEmpty {
+                Button(action: onAddVLESS) {
+                    HStack {
+                        Text("No VLESS nodes configured — tap to paste vless:// link")
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(MehoTheme.secondary)
+                        Spacer()
+                        LucideIconView(icon: .plus, size: 15).foregroundStyle(MehoTheme.accent)
+                    }
+                    .frame(minHeight: 50)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                MehoHairline()
+            } else {
+                ForEach(controller.editableVLESSNodes) { node in
+                    vlessRow(node)
+                    MehoHairline()
+                }
+            }
+
+            // Tailscale / Headscale section
+            MehoSectionHeader(
+                "TAILSCALE · TAILNET",
+                subtitle: controller.editableTailscaleNode.map { "\($0.hostname) · *.\($0.baseDomain)" }
+            ) {
+                HStack(spacing: 16) {
+                    if let ts = controller.editableTailscaleNode {
+                        Button("Ping") {
+                            Task { await controller.testDelay(proxy: ts.name) }
+                        }
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(controller.isConnected ? MehoTheme.secondary : MehoTheme.secondary.opacity(0.35))
+                        .buttonStyle(.plain)
+                        .disabled(!controller.isConnected)
+                    }
+                    Button("Edit", action: onEditTailscale)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(MehoTheme.accent)
+                        .buttonStyle(.plain)
+                }
+            }
+            MehoHairline()
+
+            tailscaleRow
+            MehoHairline()
         }
     }
 
@@ -95,7 +101,7 @@ struct NodesSectionView: View {
         let isSelected = proxyGroup?.now == node.name
         let testing = controller.testingProxies.contains(node.name)
 
-        return HStack(spacing: 10) {
+        return HStack(spacing: 12) {
             Button {
                 if controller.isConnected, let pg = proxyGroup, pg.selectable {
                     Task { await controller.selectProxy(group: pg.name, proxy: node.name) }
@@ -103,166 +109,121 @@ struct NodesSectionView: View {
                     Task { await controller.testDelay(proxy: node.name) }
                 }
             } label: {
-                HStack(spacing: 8) {
-                    if isSelected {
-                        LucideIconView(icon: .check, size: 13, strokeWidth: 2.2)
-                            .foregroundStyle(MehoTheme.accent)
-                    }
+                HStack(spacing: 12) {
+                    Circle()
+                        .fill(isSelected ? MehoTheme.accent : MehoTheme.ink.opacity(0.16))
+                        .frame(width: 7, height: 7)
+
                     VStack(alignment: .leading, spacing: 2) {
                         Text(node.name)
-                            .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
-                            .foregroundStyle(.primary)
+                            .font(.system(size: 15, weight: isSelected ? .medium : .regular))
+                            .foregroundStyle(MehoTheme.ink)
                             .lineLimit(1)
                         Text("\(node.server):\(node.port) · \(node.security.uppercased())")
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(MehoTheme.secondary)
                             .lineLimit(1)
                     }
-                    Spacer()
-                    delayBadge(delay: live?.delay ?? 0, testing: testing)
+
+                    Spacer(minLength: 8)
+
+                    delayLabel(delay: live?.delay ?? 0, testing: testing)
                 }
+                .frame(minHeight: 54)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
             Button { onEditVLESS(node) } label: {
-                LucideIconView(icon: .slidersHorizontal, size: 14)
-                    .foregroundStyle(.secondary)
-                    .padding(6)
-                    .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                LucideIconView(icon: .slidersHorizontal, size: 15)
+                    .foregroundStyle(MehoTheme.secondary)
+                    .frame(width: 34, height: 40)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Edit \(node.name)")
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 9)
-        .background(
-            RoundedRectangle(cornerRadius: MehoTheme.pillRadius, style: .continuous)
-                .fill(isSelected ? MehoTheme.accent.opacity(scheme == .dark ? 0.18 : 0.11) : Color.secondary.opacity(0.07))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: MehoTheme.pillRadius, style: .continuous)
-                .strokeBorder(isSelected ? MehoTheme.accent.opacity(0.75) : Color.clear, lineWidth: 1.2)
-        )
     }
 
-    private var tailscaleCard: some View {
+    private var tailscaleRow: some View {
         let ts = controller.editableTailscaleNode
         let tsName = ts?.name ?? "TAILSCALE"
         let live = liveNodeMap[tsName]
         let testing = controller.testingProxies.contains(tsName)
         let activeMember = tailnetGroup?.now ?? tsName
 
-        return MehoCard {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    LucideIconView(icon: .lock, size: 16).foregroundStyle(MehoTheme.violet)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Tailscale / Headscale (TAILNET)")
-                            .font(.system(size: 14.5, weight: .semibold))
-                        Text(ts != nil ? "Node: \(ts!.hostname) · MagicDNS *.\(ts!.baseDomain)" : "Not configured")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button(action: onEditTailscale) {
-                        HStack(spacing: 4) {
-                            LucideIconView(icon: .slidersHorizontal, size: 12.5)
-                            Text("Edit").font(.system(size: 12, weight: .semibold))
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(MehoTheme.violet.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .foregroundStyle(MehoTheme.violet)
-                    }
-                    .buttonStyle(.plain)
-                }
+        return Group {
+            if let ts {
+                HStack(spacing: 12) {
+                    Circle()
+                        .fill(controller.isConnected ? MehoTheme.accent : MehoTheme.ink.opacity(0.18))
+                        .frame(width: 7, height: 7)
 
-                if let ts {
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(ts.controlURL.isEmpty ? "Official Tailscale Control Plane" : ts.controlURL)
-                                .font(.system(size: 12, design: .monospaced))
-                                .lineLimit(1)
-                            Text(controller.tailscaleNote ?? (controller.isConnected ? "Embedded tsnet active in single tunnel" : "Ready — connects alongside VLESS"))
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button {
-                            Task { await controller.testDelay(proxy: ts.name) }
-                        } label: {
-                            delayBadge(delay: live?.delay ?? 0, testing: testing)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!controller.isConnected)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ts.controlURL.isEmpty ? "Official Tailscale Control Plane" : ts.controlURL)
+                            .font(.system(size: 14, design: .monospaced))
+                            .foregroundStyle(MehoTheme.ink)
+                            .lineLimit(1)
+                        Text(controller.tailscaleNote ?? (controller.isConnected ? "Connected inside single tunnel" : "Embedded tsnet ready"))
+                            .font(.system(size: 12))
+                            .foregroundStyle(MehoTheme.secondary)
+                            .lineLimit(1)
                     }
-                    .padding(11)
-                    .background(MehoTheme.violet.opacity(scheme == .dark ? 0.14 : 0.08), in: RoundedRectangle(cornerRadius: MehoTheme.pillRadius, style: .continuous))
+
+                    Spacer(minLength: 8)
 
                     if let members = tailnetGroup?.all, members.count > 1 {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 12) {
                             ForEach(members, id: \.self) { m in
                                 let picked = activeMember == m
-                                Button {
+                                Button(m) {
                                     Task { await controller.selectProxy(group: "TAILNET", proxy: m) }
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        if picked { LucideIconView(icon: .check, size: 12, strokeWidth: 2.0) }
-                                        Text(m).font(.system(size: 12, weight: picked ? .semibold : .medium))
-                                    }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .fill(picked ? MehoTheme.violet.opacity(0.20) : Color.secondary.opacity(0.10))
-                                    )
-                                    .foregroundStyle(picked ? MehoTheme.violet : .primary)
                                 }
+                                .font(.system(size: 12.5, weight: picked ? .semibold : .regular))
+                                .foregroundStyle(picked ? MehoTheme.accent : MehoTheme.secondary)
                                 .buttonStyle(.plain)
                                 .disabled(!controller.isConnected)
                             }
-                            Spacer()
                         }
                     }
-                } else {
-                    Button(action: onEditTailscale) {
-                        HStack(spacing: 6) {
-                            LucideIconView(icon: .plus, size: 14)
-                            Text("Configure Headscale / Tailscale")
-                                .font(.system(size: 13, weight: .semibold))
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(MehoTheme.violet.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .foregroundStyle(MehoTheme.violet)
-                    }
-                    .buttonStyle(.plain)
+
+                    delayLabel(delay: live?.delay ?? 0, testing: testing)
                 }
+                .frame(minHeight: 54)
+            } else {
+                Button(action: onEditTailscale) {
+                    HStack {
+                        Text("Configure self-hosted Headscale / Tailscale")
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(MehoTheme.secondary)
+                        Spacer()
+                        LucideIconView(icon: .plus, size: 15).foregroundStyle(MehoTheme.accent)
+                    }
+                    .frame(minHeight: 50)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
     }
 
     @ViewBuilder
-    private func delayBadge(delay: Int, testing: Bool) -> some View {
+    private func delayLabel(delay: Int, testing: Bool) -> some View {
         if testing {
-            ProgressView().scaleEffect(0.7)
-                .frame(width: 48)
+            ProgressView()
+                .scaleEffect(0.7)
+                .frame(width: 52, alignment: .trailing)
         } else if delay > 0 && delay < 65535 {
             Text("\(delay) ms")
-                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .font(.system(size: 13.5, weight: .regular, design: .monospaced))
                 .monospacedDigit()
                 .foregroundStyle(MehoTheme.delayColor(delay))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(MehoTheme.delayColor(delay).opacity(0.14), in: Capsule())
+                .frame(minWidth: 56, alignment: .trailing)
         } else {
-            Text("Ping")
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Color.secondary.opacity(0.12), in: Capsule())
+            Text("—")
+                .font(.system(size: 13.5, design: .monospaced))
+                .foregroundStyle(MehoTheme.secondary.opacity(0.6))
+                .frame(minWidth: 56, alignment: .trailing)
         }
     }
 }

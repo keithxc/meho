@@ -1,37 +1,52 @@
 import SwiftUI
+import UIKit
 
+/// Nib-inspired quiet editorial design tokens:
+/// Continuous paper/obsidian canvas, crisp 0.5pt hairline dividers, zero card boxes,
+/// monospaced light telemetry numerals, and one restrained emerald live accent.
 enum MehoTheme {
-    static let accent = Color(red: 0.16, green: 0.48, blue: 0.96)
-    static let emerald = Color(red: 0.14, green: 0.72, blue: 0.45)
-    static let amber = Color(red: 0.92, green: 0.62, blue: 0.12)
-    static let crimson = Color(red: 0.88, green: 0.28, blue: 0.26)
-    static let violet = Color(red: 0.52, green: 0.36, blue: 0.92)
+    static let background = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.067, green: 0.067, blue: 0.078, alpha: 1) // #111114
+            : UIColor(red: 0.980, green: 0.973, blue: 0.953, alpha: 1) // #FAF8F3 warm paper
+    })
+
+    static let ink = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor.white
+            : UIColor(red: 0.090, green: 0.090, blue: 0.102, alpha: 1) // #17171A
+    })
+
+    static let secondary = Color(uiColor: .secondaryLabel)
+    static let separator = ink.opacity(0.12)
+    static let subtleFill = ink.opacity(0.045)
+
+    // Single primary live accent (matching the icon's floating emerald dot).
+    static let accent = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.118, green: 0.816, blue: 0.533, alpha: 1) // #1ED088
+            : UIColor(red: 0.086, green: 0.702, blue: 0.455, alpha: 1) // #16B374
+    })
+
+    static let emerald = accent
+    static let amber = Color(red: 0.88, green: 0.58, blue: 0.10)
+    static let crimson = Color(red: 0.85, green: 0.25, blue: 0.24)
+    static let violet = ink
 
     static let cardRadius: CGFloat = 18
     static let pillRadius: CGFloat = 10
-
-    static func canvasBackground(_ scheme: ColorScheme) -> Color {
-        scheme == .dark
-            ? Color(red: 0.08, green: 0.09, blue: 0.11)
-            : Color(red: 0.95, green: 0.96, blue: 0.98)
-    }
-
-    static func cardSurface(_ scheme: ColorScheme) -> Color {
-        scheme == .dark
-            ? Color(red: 0.13, green: 0.14, blue: 0.17)
-            : Color.white
-    }
+    static let hairline: CGFloat = 0.5
 
     static func popoverSurface(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.17, green: 0.18, blue: 0.22)
-            : Color(red: 0.99, green: 0.99, blue: 1.0)
+            ? Color(red: 0.145, green: 0.148, blue: 0.168)
+            : Color(red: 0.996, green: 0.992, blue: 0.984)
     }
 
     static func hairlineRim(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color.white.opacity(0.14)
-            : Color(red: 0.15, green: 0.14, blue: 0.12).opacity(0.12)
+            ? Color.white.opacity(0.15)
+            : Color(red: 0.15, green: 0.14, blue: 0.12).opacity(0.13)
     }
 
     static func divider(_ scheme: ColorScheme) -> Color {
@@ -41,31 +56,49 @@ enum MehoTheme {
     }
 
     static func delayColor(_ ms: Int) -> Color {
-        if ms <= 0 { return .secondary }
-        if ms < 160 { return emerald }
+        if ms <= 0 { return secondary }
+        if ms < 180 { return emerald }
         if ms < 400 { return amber }
         return crimson
     }
 }
 
-struct MehoCard<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
-    let content: Content
+struct MehoHairline: View {
+    var body: some View {
+        Rectangle()
+            .fill(MehoTheme.separator)
+            .frame(height: MehoTheme.hairline)
+    }
+}
 
-    init(@ViewBuilder content: () -> Content) {
-        self.content = content()
+struct MehoSectionHeader<Trailing: View>: View {
+    let title: String
+    let subtitle: String?
+    let trailing: Trailing
+
+    init(_ title: String, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
+        self.title = title
+        self.subtitle = subtitle
+        self.trailing = trailing()
     }
 
     var body: some View {
-        content
-            .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: MehoTheme.cardRadius, style: .continuous)
-                    .fill(MehoTheme.cardSurface(scheme))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: MehoTheme.cardRadius, style: .continuous)
-                    .strokeBorder(MehoTheme.hairlineRim(scheme), lineWidth: 1)
-            )
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .tracking(0.6)
+                .foregroundStyle(MehoTheme.secondary)
+                .textCase(.uppercase)
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(MehoTheme.secondary.opacity(0.75))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.top, 22)
+        .padding(.bottom, 8)
     }
 }
