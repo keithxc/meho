@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.text.Editable
 import android.text.InputType
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.ViewGroup
@@ -131,30 +132,30 @@ class MehoLogsYamlSection(
         logsContainer.addView(logsHeader)
         logsContainer.addView(theme.makeHairline(ctx))
 
-        if (!logsExpanded) return
-
-        val searchEdit = EditText(ctx).apply {
-            setText(logQuery)
-            hint = "Filter logs (Tailscale, DNS, VLESS...)"
-            setHintTextColor(theme.secondaryDim)
-            setTextColor(theme.ink)
-            MehoTheme.sp(this, 12f)
-            background = null
-            setPadding(0, theme.dp(6f), 0, theme.dp(6f))
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) {
-                    logQuery = s?.toString().orEmpty()
-                    renderLogs(force = true)
-                }
-            })
+        if (logsExpanded) {
+            val searchEdit = EditText(ctx).apply {
+                setText(logQuery)
+                hint = "Filter logs (Tailscale, DNS, VLESS...)"
+                setHintTextColor(theme.secondaryDim)
+                setTextColor(theme.ink)
+                MehoTheme.sp(this, 12f)
+                background = null
+                setPadding(0, theme.dp(6f), 0, theme.dp(6f))
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: Editable?) {
+                        logQuery = s?.toString().orEmpty()
+                        renderLogs(force = true)
+                    }
+                })
+            }
+            logsContainer.addView(searchEdit)
+            logsContainer.addView(theme.makeHairline(ctx))
         }
-        logsContainer.addView(searchEdit)
-        logsContainer.addView(theme.makeHairline(ctx))
 
-        val slice = filtered.take(80)
+        val slice = filtered.take(if (logsExpanded) 80 else 4)
         if (slice.isEmpty()) {
             logsContainer.addView(TextView(ctx).apply {
                 text = if (controller.isConnected) {
@@ -170,6 +171,12 @@ class MehoLogsYamlSection(
             val logList = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, theme.dp(5f), 0, theme.dp(5f))
+                if (!logsExpanded) {
+                    setOnClickListener {
+                        logsExpanded = true
+                        renderLogs(force = true)
+                    }
+                }
             }
             for (entry in slice) {
                 val line = LinearLayout(ctx).apply {
@@ -180,12 +187,14 @@ class MehoLogsYamlSection(
                         MehoTheme.sp(this, 10f)
                         typeface = Typeface.MONOSPACE
                         setTextColor(theme.secondary)
+                        maxLines = 1
                     })
                     addView(TextView(ctx).apply {
                         text = entry.level.take(4).uppercase()
                         MehoTheme.sp(this, 9.5f)
                         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                         setTextColor(levelColor(entry.level))
+                        maxLines = 1
                         layoutParams = LinearLayout.LayoutParams(theme.dp(30f), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                             marginStart = theme.dp(5f)
                         }
@@ -195,7 +204,12 @@ class MehoLogsYamlSection(
                         MehoTheme.sp(this, 10.5f)
                         typeface = Typeface.MONOSPACE
                         setTextColor(MehoTheme.withAlpha(theme.ink, 0.88f))
-                        setTextIsSelectable(true)
+                        if (!logsExpanded) {
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                        } else {
+                            setTextIsSelectable(true)
+                        }
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                             marginStart = theme.dp(4f)
                         }
@@ -203,14 +217,18 @@ class MehoLogsYamlSection(
                 }
                 logList.addView(line)
             }
-            val scroller = ScrollView(ctx).apply {
-                addView(logList)
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    theme.dp(240f)
-                )
+            if (logsExpanded) {
+                val scroller = ScrollView(ctx).apply {
+                    addView(logList)
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        theme.dp(260f)
+                    )
+                }
+                logsContainer.addView(scroller)
+            } else {
+                logsContainer.addView(logList)
             }
-            logsContainer.addView(scroller)
         }
         logsContainer.addView(theme.makeHairline(ctx))
     }

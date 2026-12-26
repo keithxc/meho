@@ -121,6 +121,7 @@ class MehoController private constructor(context: Context) {
     fun stopPolling() {
         pollingActive = false
         mainHandler.removeCallbacks(pollRunnable)
+        persistWidgetSnapshot()
     }
 
     fun reloadConfigFromDisk() {
@@ -244,7 +245,6 @@ class MehoController private constructor(context: Context) {
                         tailscaleNote = status.tailscaleNote
                     }
                     applyLogsResponse(logsResp)
-                    persistWidgetSnapshot()
                     notifyUI()
                 }
             }

@@ -88,6 +88,10 @@ struct InlineLogsConfigView: View {
                     .accessibilityLabel(logsExpanded ? "Collapse Logs" : "Expand Logs")
                 }
             }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                withAnimation(.easeInOut(duration: 0.16)) { logsExpanded.toggle() }
+            }
             MehoHairline()
 
             if logsExpanded {
@@ -105,29 +109,28 @@ struct InlineLogsConfigView: View {
                     .font(.system(size: 11.5))
                     .foregroundStyle(MehoTheme.secondary)
                     .padding(.vertical, 7)
-            } else {
+            } else if logsExpanded {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 3) {
                         ForEach(previewSlice) { entry in
-                            HStack(alignment: .top, spacing: 5) {
-                                Text(entry.timestamp)
-                                    .font(.system(size: 10, design: .monospaced))
-                                    .foregroundStyle(MehoTheme.secondary)
-                                    .fixedSize()
-                                Text(entry.level.prefix(4).uppercased())
-                                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(levelColor(entry.level))
-                                    .frame(width: 28, alignment: .leading)
-                                Text(privacy.text(entry.message))
-                                    .font(.system(size: 10.5, design: .monospaced))
-                                    .foregroundStyle(MehoTheme.ink.opacity(0.88))
-                                    .textSelection(.enabled)
-                            }
+                            logEntryRow(entry, singleLine: false)
                         }
                     }
                     .padding(.vertical, 5)
                 }
-                .frame(maxHeight: logsExpanded ? 280 : 68)
+                .frame(maxHeight: 280)
+            } else {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(previewSlice) { entry in
+                        logEntryRow(entry, singleLine: true)
+                    }
+                }
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation(.easeInOut(duration: 0.16)) { logsExpanded = true }
+                }
             }
             MehoHairline()
 
@@ -303,6 +306,25 @@ struct InlineLogsConfigView: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Log Level Filter: \(logFilter.title)")
+    }
+
+    private func logEntryRow(_ entry: LogEntry, singleLine: Bool) -> some View {
+        HStack(alignment: .top, spacing: 5) {
+            Text(entry.timestamp)
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(MehoTheme.secondary)
+                .fixedSize()
+            Text(entry.level.prefix(4).uppercased())
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(levelColor(entry.level))
+                .frame(width: 28, alignment: .leading)
+            Text(privacy.text(entry.message))
+                .font(.system(size: 10.5, design: .monospaced))
+                .foregroundStyle(MehoTheme.ink.opacity(0.88))
+                .lineLimit(singleLine ? 1 : nil)
+                .truncationMode(.tail)
+                .textSelection(.enabled)
+        }
     }
 
     private func levelColor(_ level: String) -> Color {
