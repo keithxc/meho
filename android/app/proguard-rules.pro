@@ -1,0 +1,2 @@
+-keep class com.keithxc.meho.core.MehoCoreBridge { *; }
+-keep class com.keithxc.meho.core.MehoVpnService { public boolean protect(int); }

@@ -27,5 +27,17 @@ config.local.yaml
 
 # Go
 *.a
+*.so
 *.h.gen
 go/vendor/
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/build/
+android/app/build/
+*.apk
+*.aab
+*.jks
+*.keystore

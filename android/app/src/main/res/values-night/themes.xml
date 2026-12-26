@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Meho" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">#111114</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">#1ED088</item>
+    </style>
+
+    <color name="widget_bg">#111114</color>
+    <color name="widget_ink">#FFFFFF</color>
+    <color name="widget_secondary">#9E9EA6</color>
+    <color name="widget_accent">#1ED088</color>
+    <color name="widget_separator">#1FFFFFFF</color>
+    <color name="widget_pill_off">#12FFFFFF</color>
+    <color name="widget_pill_on">#2E1ED088</color>
+    <color name="widget_border_on">#8C1ED088</color>
+</resources>

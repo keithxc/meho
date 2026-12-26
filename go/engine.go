@@ -81,9 +81,11 @@ func (e *Engine) Start(homeDir string, rawYAML []byte, tunFD int32, mtu int32, m
 	configureMemoryBudget(memLimit)
 
 	if strings.TrimSpace(homeDir) == "" {
+		closePlatformTunFDOnEarlyError(tunFD)
 		return errors.New("home_dir is empty")
 	}
 	if err := os.MkdirAll(homeDir, 0o755); err != nil {
+		closePlatformTunFDOnEarlyError(tunFD)
 		return fmt.Errorf("create home_dir: %w", err)
 	}
 	C.SetHomeDir(homeDir)
@@ -93,9 +95,12 @@ func (e *Engine) Start(homeDir string, rawYAML []byte, tunFD int32, mtu int32, m
 		mtu = defaultMTU
 	}
 
+	preparePlatformTunFD(tunFD)
+
 	normalized, info, err := NormalizeIOSConfig(rawYAML, tunFD, mtu, homeDir)
 	if err != nil {
 		e.lastError = err.Error()
+		closePlatformTunFDOnEarlyError(tunFD)
 		return err
 	}
 
@@ -105,6 +110,7 @@ func (e *Engine) Start(homeDir string, rawYAML []byte, tunFD int32, mtu int32, m
 	if err != nil {
 		e.lastError = err.Error()
 		globalLogs.Append("error", "Parse config failed: "+err.Error())
+		closePlatformTunFDOnEarlyError(tunFD)
 		return fmt.Errorf("parse mihomo config: %w", err)
 	}
 

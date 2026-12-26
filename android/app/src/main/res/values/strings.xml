@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meho</string>
+    <string name="widget_name">Meho Dashboard</string>
+    <string name="widget_desc">Live tunnel status, VLESS &amp; Tailscale latency, throughput, memory gauge, and quick toggle.</string>
+</resources>
