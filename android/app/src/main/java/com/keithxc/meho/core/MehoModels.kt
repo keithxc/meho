@@ -27,7 +27,7 @@ enum class CountryDirectMode(
     val shortLabel: String,
     val subtitle: String
 ) {
-    CN("cn", "China (CN)", "CN Direct", "GEOIP,cn + .cn direct via domestic DoH"),
+    CN("cn", "China (CN)", "CN Direct", "mynix CN rules · GEOSITE/GEOIP,cn + domestic DoH"),
     HK("hk", "Hong Kong (HK)", "HK Direct", "GEOIP,hk + .hk direct using geoip.metadb"),
     TW("tw", "Taiwan (TW)", "TW Direct", "GEOIP,tw + .tw direct using geoip.metadb"),
     JP("jp", "Japan (JP)", "JP Direct", "GEOIP,jp + .jp direct using geoip.metadb"),
@@ -111,6 +111,51 @@ data class EditableTailscaleNode(
     val stateDir: String = "tailscale/default"
 )
 
+data class MehoPlaneState(
+    val proxyEnabled: Boolean = true,
+    val tailnetEnabled: Boolean = true,
+    val lastActiveProxy: Boolean = true,
+    val lastActiveTailnet: Boolean = true
+) {
+    val isAnyEnabled: Boolean get() = proxyEnabled || tailnetEnabled
+    val isSplitTunnel: Boolean get() = !proxyEnabled && tailnetEnabled
+
+    fun withPlanes(proxy: Boolean, tailnet: Boolean): MehoPlaneState =
+        if (proxy || tailnet) {
+            copy(
+                proxyEnabled = proxy,
+                tailnetEnabled = tailnet,
+                lastActiveProxy = proxy,
+                lastActiveTailnet = tailnet
+            )
+        } else {
+            copy(proxyEnabled = false, tailnetEnabled = false)
+        }
+
+    fun restoredLastActive(): MehoPlaneState =
+        if (lastActiveProxy || lastActiveTailnet) {
+            copy(proxyEnabled = lastActiveProxy, tailnetEnabled = lastActiveTailnet)
+        } else {
+            MehoPlaneState(true, true, true, true)
+        }
+
+    val connectedTitle: String
+        get() = when {
+            proxyEnabled && tailnetEnabled -> "Connected"
+            !proxyEnabled && tailnetEnabled -> "Tailnet Only"
+            proxyEnabled && !tailnetEnabled -> "Proxy Only"
+            else -> "Disconnected"
+        }
+
+    val shortSummary: String
+        get() = when {
+            proxyEnabled && tailnetEnabled -> "Proxy · Tailnet"
+            !proxyEnabled && tailnetEnabled -> "Tailnet · Split"
+            proxyEnabled && !tailnetEnabled -> "Proxy Only"
+            else -> "Standby"
+        }
+}
+
 data class TunSettingsResponse(
     val ok: Boolean,
     val error: String? = null,
@@ -120,7 +165,11 @@ data class TunSettingsResponse(
     val inet6Prefix: Int = 126,
     val dnsServer: String = "198.18.0.2",
     val mtu: Int = 1500,
-    val tailscaleProxies: List<String> = emptyList()
+    val tailscaleProxies: List<String> = emptyList(),
+    val proxyEnabled: Boolean = true,
+    val tailnetEnabled: Boolean = true,
+    val splitTunnel: Boolean = false,
+    val tailnetDomains: List<String> = emptyList()
 ) {
     companion object {
         fun fromJson(raw: String): TunSettingsResponse {
@@ -134,7 +183,11 @@ data class TunSettingsResponse(
                 inet6Prefix = obj.optInt("inet6Prefix", 126),
                 dnsServer = obj.optString("dnsServer", "198.18.0.2"),
                 mtu = obj.optInt("mtu", 1500),
-                tailscaleProxies = obj.optJSONArray("tailscaleProxies").toStringList()
+                tailscaleProxies = obj.optJSONArray("tailscaleProxies").toStringList(),
+                proxyEnabled = obj.optBoolean("proxyEnabled", true),
+                tailnetEnabled = obj.optBoolean("tailnetEnabled", true),
+                splitTunnel = obj.optBoolean("splitTunnel", false),
+                tailnetDomains = obj.optJSONArray("tailnetDomains").toStringList()
             )
         }
     }
@@ -156,6 +209,9 @@ data class TunnelStatus(
     val tailscaleProxies: List<String> = emptyList(),
     val tailscaleAuthUrl: String? = null,
     val tailscaleNote: String? = null,
+    val proxyEnabled: Boolean = false,
+    val tailnetEnabled: Boolean = false,
+    val splitTunnel: Boolean = false,
     val lastError: String? = null
 ) {
     val routingMode: RoutingMode get() = RoutingMode.fromRaw(mode)
@@ -181,6 +237,9 @@ data class TunnelStatus(
                 tailscaleProxies = obj.optJSONArray("tailscaleProxies").toStringList(),
                 tailscaleAuthUrl = obj.optString("tailscaleAuthUrl").takeIf { it.isNotEmpty() },
                 tailscaleNote = obj.optString("tailscaleNote").takeIf { it.isNotEmpty() },
+                proxyEnabled = obj.optBoolean("proxyEnabled", false),
+                tailnetEnabled = obj.optBoolean("tailnetEnabled", false),
+                splitTunnel = obj.optBoolean("splitTunnel", false),
                 lastError = obj.optString("lastError").takeIf { it.isNotEmpty() }
             )
         }
@@ -296,6 +355,9 @@ data class LogsResponse(
 data class MehoWidgetSnapshot(
     val connected: Boolean = false,
     val transitioning: Boolean = false,
+    val proxyEnabled: Boolean = false,
+    val tailnetEnabled: Boolean = false,
+    val splitTunnel: Boolean = false,
     val statusText: String = "Disconnected",
     val routingMode: RoutingMode = RoutingMode.RULE,
     val countryCode: String = "CN",
@@ -312,6 +374,15 @@ data class MehoWidgetSnapshot(
 ) {
     val memoryRatio: Double
         get() = (memoryBytes.toDouble() / memoryLimitBytes.coerceAtLeast(1L).toDouble()).coerceIn(0.0, 1.0)
+
+    val planeSummary: String
+        get() = when {
+            !connected -> "Standby"
+            proxyEnabled && tailnetEnabled -> "Proxy · Tailnet"
+            !proxyEnabled && tailnetEnabled -> "Tailnet · Split"
+            proxyEnabled && !tailnetEnabled -> "Proxy Only"
+            else -> "Standby"
+        }
 }
 
 enum class LogLevelFilter(val title: String) {

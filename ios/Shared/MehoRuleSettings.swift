@@ -43,7 +43,7 @@ enum CountryDirectMode: String, CaseIterable, Identifiable, Codable {
 
     var subtitle: String {
         switch self {
-        case .cn: return "GEOIP,cn + .cn direct via domestic DoH"
+        case .cn: return "mynix CN rules · GEOSITE/GEOIP,cn + domestic DoH"
         case .none: return "Skip country GeoIP direct; route non-LAN via PROXY"
         default: return "GEOIP,\(rawValue) + .\(rawValue) direct using geoip.metadb"
         }
@@ -103,6 +103,55 @@ struct EditableVLESSNode: Identifiable, Equatable {
             wsHost: parsed.wsHost,
             grpcServiceName: parsed.grpcServiceName
         )
+    }
+}
+
+struct MehoPlaneState: Codable, Equatable {
+    var proxyEnabled: Bool = true
+    var tailnetEnabled: Bool = true
+    var lastActiveProxy: Bool = true
+    var lastActiveTailnet: Bool = true
+
+    var isAnyEnabled: Bool { proxyEnabled || tailnetEnabled }
+    var isSplitTunnel: Bool { !proxyEnabled && tailnetEnabled }
+
+    mutating func setPlanes(proxy: Bool, tailnet: Bool) {
+        proxyEnabled = proxy
+        tailnetEnabled = tailnet
+        if proxy || tailnet {
+            lastActiveProxy = proxy
+            lastActiveTailnet = tailnet
+        }
+    }
+
+    mutating func restoreLastActive() {
+        if lastActiveProxy || lastActiveTailnet {
+            proxyEnabled = lastActiveProxy
+            tailnetEnabled = lastActiveTailnet
+        } else {
+            proxyEnabled = true
+            tailnetEnabled = true
+            lastActiveProxy = true
+            lastActiveTailnet = true
+        }
+    }
+
+    var connectedTitle: String {
+        switch (proxyEnabled, tailnetEnabled) {
+        case (true, true): return "Connected"
+        case (false, true): return "Tailnet Only"
+        case (true, false): return "Proxy Only"
+        case (false, false): return "Disconnected"
+        }
+    }
+
+    var shortSummary: String {
+        switch (proxyEnabled, tailnetEnabled) {
+        case (true, true): return "Proxy · Tailnet"
+        case (false, true): return "Tailnet · Split"
+        case (true, false): return "Proxy Only"
+        case (false, false): return "Standby"
+        }
     }
 }
 

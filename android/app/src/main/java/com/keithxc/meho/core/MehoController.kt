@@ -23,6 +23,8 @@ class MehoController private constructor(context: Context) {
 
     var vpnState: MehoVpnService.State = MehoVpnService.currentState
         private set
+    var planeState: MehoPlaneState = storage.loadPlaneState()
+        private set
     var autoReconnect: Boolean = storage.loadAutoReconnect()
         private set
     var tunnelStatus: TunnelStatus = TunnelStatus.IDLE
@@ -51,6 +53,8 @@ class MehoController private constructor(context: Context) {
         private set
     var geoIPSize: Long? = null
         private set
+    var geoSiteSize: Long? = null
+        private set
     var isDownloadingGeo: Boolean = false
         private set
     var isImportingURL: Boolean = false
@@ -64,12 +68,21 @@ class MehoController private constructor(context: Context) {
     val isConnected: Boolean
         get() = vpnState == MehoVpnService.State.CONNECTED
 
+    val isProxyActive: Boolean
+        get() = (isConnected || vpnState == MehoVpnService.State.CONNECTING) && planeState.proxyEnabled
+
+    val isTailnetActive: Boolean
+        get() = (isConnected || vpnState == MehoVpnService.State.CONNECTING) && planeState.tailnetEnabled
+
+    val isSplitTunnelActive: Boolean
+        get() = isConnected && !planeState.proxyEnabled && planeState.tailnetEnabled
+
     val isTransitioning: Boolean
         get() = vpnState == MehoVpnService.State.CONNECTING || vpnState == MehoVpnService.State.DISCONNECTING
 
     val statusLabel: String
         get() = when (vpnState) {
-            MehoVpnService.State.CONNECTED -> "Connected"
+            MehoVpnService.State.CONNECTED -> planeState.connectedTitle
             MehoVpnService.State.CONNECTING -> "Connecting…"
             MehoVpnService.State.DISCONNECTING -> "Disconnecting…"
             MehoVpnService.State.DISCONNECTED -> "Disconnected"
@@ -128,6 +141,8 @@ class MehoController private constructor(context: Context) {
         configText = storage.loadConfig()
         configDirty = false
         geoIPSize = storage.geoIPSizeBytes()
+        geoSiteSize = storage.geoSiteSizeBytes()
+        planeState = storage.loadPlaneState()
         syncParsedConfigState()
         persistWidgetSnapshot()
         notifyUI()
@@ -153,11 +168,33 @@ class MehoController private constructor(context: Context) {
         notifyUI()
     }
 
+    fun setPlaneState(proxy: Boolean, tailnet: Boolean) {
+        planeState = planeState.withPlanes(proxy, tailnet)
+        storage.savePlaneState(planeState)
+        persistWidgetSnapshot()
+        notifyUI()
+    }
+
+    fun restoreLastActivePlanesIfNeeded() {
+        if (!planeState.isAnyEnabled) {
+            planeState = planeState.restoredLastActive()
+            storage.savePlaneState(planeState)
+        }
+    }
+
     fun startVpnService() {
         errorBanner = null
+        restoreLastActivePlanesIfNeeded()
         vpnState = MehoVpnService.State.CONNECTING
         notifyUI()
         MehoVpnService.startService(appContext)
+    }
+
+    fun reloadRunningPlanes() {
+        if (!isConnected) return
+        errorBanner = null
+        MehoVpnService.reloadService(appContext)
+        notifyUI()
     }
 
     fun stopVpnService() {
@@ -212,6 +249,9 @@ class MehoController private constructor(context: Context) {
                 mainHandler.post {
                     if (status.ok) {
                         tunnelStatus = status
+                        if (status.running && (status.proxyEnabled || status.tailnetEnabled)) {
+                            planeState = planeState.withPlanes(status.proxyEnabled, status.tailnetEnabled)
+                        }
                         tailscaleAuthURL = status.tailscaleAuthUrl
                         tailscaleNote = status.tailscaleNote
                     }
@@ -241,6 +281,9 @@ class MehoController private constructor(context: Context) {
                 mainHandler.post {
                     if (status.ok) {
                         tunnelStatus = status
+                        if (status.running && (status.proxyEnabled || status.tailnetEnabled)) {
+                            planeState = planeState.withPlanes(status.proxyEnabled, status.tailnetEnabled)
+                        }
                         tailscaleAuthURL = status.tailscaleAuthUrl
                         tailscaleNote = status.tailscaleNote
                     }
@@ -263,7 +306,7 @@ class MehoController private constructor(context: Context) {
     }
 
     fun setMode(mode: RoutingMode) {
-        if (!isConnected) return
+        if (!isProxyActive) return
         ioExecutor.execute {
             runCatching {
                 MehoCoreBridge.ensureLoaded()
@@ -322,8 +365,8 @@ class MehoController private constructor(context: Context) {
 
     fun testAllNodes() {
         if (!isConnected) return
-        editableVLESSNodes.forEach { testDelay(it.name) }
-        editableTailscaleNode?.let { testDelay(it.name) }
+        if (isProxyActive) editableVLESSNodes.forEach { testDelay(it.name) }
+        if (isTailnetActive) editableTailscaleNode?.let { testDelay(it.name) }
     }
 
     fun triggerGC() {
@@ -402,6 +445,7 @@ class MehoController private constructor(context: Context) {
                 mainHandler.post {
                     isDownloadingGeo = false
                     geoIPSize = storage.geoIPSizeBytes()
+                    geoSiteSize = storage.geoSiteSizeBytes()
                     noticeBanner = "Updated geoip.metadb and geosite.dat"
                     if (isConnected) MehoVpnService.reloadService(appContext)
                     notifyUI()
@@ -479,6 +523,9 @@ class MehoController private constructor(context: Context) {
         val snap = MehoWidgetSnapshot(
             connected = isConnected,
             transitioning = isTransitioning,
+            proxyEnabled = isConnected && planeState.proxyEnabled,
+            tailnetEnabled = isConnected && planeState.tailnetEnabled,
+            splitTunnel = isSplitTunnelActive,
             statusText = statusLabel,
             routingMode = tunnelStatus.routingMode,
             countryCode = ruleSwitches.countryMode.rawValue.uppercase(),

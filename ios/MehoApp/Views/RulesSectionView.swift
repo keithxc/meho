@@ -60,15 +60,15 @@ struct RulesSectionView: View {
                     var next = controller.ruleSwitches; next.lanDirect = val
                     Task { await controller.applyRuleSwitches(next) }
                 }
-                ruleRow("Apple & iCloud Direct", "Keep updates and iCloud off VPS", isOn: controller.ruleSwitches.appleDirect) { val in
+                ruleRow("Apple & iCloud Direct", "GEOSITE apple/icloud + 17/8 (tv/news→PROXY)", isOn: controller.ruleSwitches.appleDirect) { val in
                     var next = controller.ruleSwitches; next.appleDirect = val
                     Task { await controller.applyRuleSwitches(next) }
                 }
-                ruleRow("China Apps Direct", "WeChat, XHS, Bilibili, Taobao, JD", isOn: controller.ruleSwitches.cnAppsDirect) { val in
+                ruleRow("China Apps Direct", "WeChat, XHS, Steam, GEOSITE,cn", isOn: controller.ruleSwitches.cnAppsDirect) { val in
                     var next = controller.ruleSwitches; next.cnAppsDirect = val
                     Task { await controller.applyRuleSwitches(next) }
                 }
-                ruleRow("Overseas Fast Proxy", "Google, GitHub, X, AI → PROXY", isOn: controller.ruleSwitches.overseasFastProxy) { val in
+                ruleRow("Overseas Fast Proxy", "GitHub, Google, GFW, !cn → PROXY", isOn: controller.ruleSwitches.overseasFastProxy) { val in
                     var next = controller.ruleSwitches; next.overseasFastProxy = val
                     Task { await controller.applyRuleSwitches(next) }
                 }
@@ -85,10 +85,15 @@ struct RulesSectionView: View {
     }
 
     private var geoSubtitle: String {
-        if let size = controller.geoIPSize {
-            return metrics.isCompactWidth ? MehoFormat.bytes(size) : "geoip.metadb · \(MehoFormat.bytes(size))"
+        switch (controller.geoIPSize, controller.geoSiteSize) {
+        case let (ip?, site?):
+            let total = MehoFormat.bytes(ip + site)
+            return metrics.isCompactWidth ? total : "geoip + geosite · \(total)"
+        case let (ip?, nil):
+            return metrics.isCompactWidth ? MehoFormat.bytes(ip) : "geoip · \(MehoFormat.bytes(ip)) (no geosite)"
+        default:
+            return metrics.isCompactWidth ? "Missing" : "geoip/geosite missing"
         }
-        return metrics.isCompactWidth ? "Missing" : "geoip.metadb missing"
     }
 
     private var countryPicker: some View {

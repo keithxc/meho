@@ -14,13 +14,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/metacubex/mihomo/component/geodata"
 	"github.com/metacubex/mihomo/component/iface"
 	"github.com/metacubex/mihomo/component/resolver"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
-	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -44,6 +44,10 @@ type TunSettingsInfo struct {
 	DNSServer        string   `json:"dnsServer"`
 	MTU              int      `json:"mtu"`
 	TailscaleProxies []string `json:"tailscaleProxies"`
+	ProxyEnabled     bool     `json:"proxyEnabled"`
+	TailnetEnabled   bool     `json:"tailnetEnabled"`
+	SplitTunnel      bool     `json:"splitTunnel"`
+	TailnetDomains   []string `json:"tailnetDomains,omitempty"`
 }
 
 type Engine struct {
@@ -54,6 +58,9 @@ type Engine struct {
 	mtu              int32
 	startedAt        time.Time
 	tailscaleProxies []string
+	proxyEnabled     bool
+	tailnetEnabled   bool
+	splitTunnel      bool
 	lastError        string
 }
 
@@ -71,6 +78,17 @@ func configureMemoryBudget(limitBytes int64) {
 }
 
 func (e *Engine) Start(homeDir string, rawYAML []byte, tunFD int32, mtu int32, memLimit int64) error {
+	return e.StartWithPlanes(homeDir, rawYAML, tunFD, mtu, memLimit, defaultPlaneConfig)
+}
+
+func (e *Engine) StartWithPlanes(
+	homeDir string,
+	rawYAML []byte,
+	tunFD int32,
+	mtu int32,
+	memLimit int64,
+	planes PlaneConfig,
+) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
@@ -97,14 +115,12 @@ func (e *Engine) Start(homeDir string, rawYAML []byte, tunFD int32, mtu int32, m
 
 	preparePlatformTunFD(tunFD)
 
-	normalized, info, err := NormalizeIOSConfig(rawYAML, tunFD, mtu, homeDir)
+	normalized, info, err := NormalizeConfigWithPlanes(rawYAML, tunFD, mtu, homeDir, planes)
 	if err != nil {
 		e.lastError = err.Error()
 		closePlatformTunFDOnEarlyError(tunFD)
 		return err
 	}
-
-	e.checkGeoFiles(homeDir, rawYAML)
 
 	cfg, err := executor.ParseWithBytes(normalized)
 	if err != nil {
@@ -115,6 +131,8 @@ func (e *Engine) Start(homeDir string, rawYAML []byte, tunFD int32, mtu int32, m
 	}
 
 	executor.ApplyConfig(cfg, true)
+	geodata.ClearGeoSiteCache()
+	geodata.ClearGeoIPCache()
 
 	e.running = true
 	e.homeDir = homeDir
@@ -122,14 +140,17 @@ func (e *Engine) Start(homeDir string, rawYAML []byte, tunFD int32, mtu int32, m
 	e.mtu = int32(info.MTU)
 	e.startedAt = time.Now()
 	e.tailscaleProxies = info.TailscaleProxies
+	e.proxyEnabled = info.ProxyEnabled
+	e.tailnetEnabled = info.TailnetEnabled
+	e.splitTunnel = info.SplitTunnel
 	e.lastError = ""
 
 	runtime.GC()
 	debug.FreeOSMemory()
 
 	globalLogs.Append("info", fmt.Sprintf(
-		"Meho %s started (Mihomo %s, tun_fd=%d, mtu=%d, tailscale=%v)",
-		mehoAppVersion, C.Version, tunFD, info.MTU, info.TailscaleProxies,
+		"Meho %s started (Mihomo %s, tun_fd=%d, mtu=%d, proxy=%v, tailnet=%v, split=%v, tailscale=%v)",
+		mehoAppVersion, C.Version, tunFD, info.MTU, info.ProxyEnabled, info.TailnetEnabled, info.SplitTunnel, info.TailscaleProxies,
 	))
 
 	e.warmupTailscaleProxies(info.TailscaleProxies)
@@ -138,13 +159,26 @@ func (e *Engine) Start(homeDir string, rawYAML []byte, tunFD int32, mtu int32, m
 
 func (e *Engine) Reload(rawYAML []byte) error {
 	e.mu.Lock()
+	planes := PlaneConfig{
+		ProxyEnabled:   e.proxyEnabled,
+		TailnetEnabled: e.tailnetEnabled,
+	}
+	if !planes.ProxyEnabled && !planes.TailnetEnabled {
+		planes = defaultPlaneConfig
+	}
+	e.mu.Unlock()
+	return e.ReloadWithPlanes(rawYAML, planes)
+}
+
+func (e *Engine) ReloadWithPlanes(rawYAML []byte, planes PlaneConfig) error {
+	e.mu.Lock()
 	defer e.mu.Unlock()
 
 	if !e.running {
 		return errors.New("core is not running")
 	}
 
-	normalized, info, err := NormalizeIOSConfig(rawYAML, e.tunFD, e.mtu, e.homeDir)
+	normalized, info, err := NormalizeConfigWithPlanes(rawYAML, e.tunFD, e.mtu, e.homeDir, planes)
 	if err != nil {
 		e.lastError = err.Error()
 		return err
@@ -158,12 +192,20 @@ func (e *Engine) Reload(rawYAML []byte) error {
 	}
 
 	executor.ApplyConfig(cfg, true)
+	geodata.ClearGeoSiteCache()
+	geodata.ClearGeoIPCache()
 	e.tailscaleProxies = info.TailscaleProxies
+	e.proxyEnabled = info.ProxyEnabled
+	e.tailnetEnabled = info.TailnetEnabled
+	e.splitTunnel = info.SplitTunnel
 	e.lastError = ""
 
 	runtime.GC()
 	debug.FreeOSMemory()
-	globalLogs.Append("info", "Configuration reloaded")
+	globalLogs.Append("info", fmt.Sprintf(
+		"Configuration reloaded (proxy=%v, tailnet=%v, split=%v)",
+		info.ProxyEnabled, info.TailnetEnabled, info.SplitTunnel,
+	))
 	e.warmupTailscaleProxies(info.TailscaleProxies)
 	return nil
 }
@@ -181,7 +223,12 @@ func (e *Engine) stopLocked() {
 	e.running = false
 	globalLogs.Append("info", "Stopping Mihomo core")
 	executor.Shutdown()
+	geodata.ClearGeoSiteCache()
+	geodata.ClearGeoIPCache()
 	e.tailscaleProxies = nil
+	e.proxyEnabled = false
+	e.tailnetEnabled = false
+	e.splitTunnel = false
 	runtime.GC()
 	debug.FreeOSMemory()
 }
@@ -196,25 +243,6 @@ func (e *Engine) NotifyNetworkChange() {
 	iface.FlushCache()
 	resolver.ResetConnection()
 	globalLogs.Append("info", "Network path changed; flushed interface cache and reset DNS")
-}
-
-func (e *Engine) checkGeoFiles(homeDir string, rawYAML []byte) {
-	upper := strings.ToUpper(string(rawYAML))
-	if strings.Contains(upper, "GEOIP,") {
-		metadb := filepath.Join(homeDir, "geoip.metadb")
-		mmdb := filepath.Join(homeDir, "Country.mmdb")
-		if _, err1 := os.Stat(metadb); err1 != nil {
-			if _, err2 := os.Stat(mmdb); err2 != nil {
-				globalLogs.Append("warning", "GeoIP database not found in App Group (geoip.metadb / Country.mmdb); download in Config tab to avoid startup failure")
-			}
-		}
-	}
-	if strings.Contains(upper, "GEOSITE,") || strings.Contains(strings.ToLower(string(rawYAML)), "geosite:") {
-		geosite := filepath.Join(homeDir, "geosite.dat")
-		if _, err := os.Stat(geosite); err != nil {
-			globalLogs.Append("warning", "GeoSite database not found in App Group (geosite.dat); download in Config tab if rules require GEOSITE")
-		}
-	}
 }
 
 func (e *Engine) warmupTailscaleProxies(names []string) {
@@ -248,105 +276,16 @@ func (e *Engine) warmupTailscaleProxies(names []string) {
 }
 
 func ExtractTunSettings(rawYAML []byte) (*TunSettingsInfo, error) {
-	_, info, err := NormalizeIOSConfig(rawYAML, 0, defaultMTU, "")
+	return ExtractTunSettingsWithPlanes(rawYAML, defaultPlaneConfig)
+}
+
+func ExtractTunSettingsWithPlanes(rawYAML []byte, planes PlaneConfig) (*TunSettingsInfo, error) {
+	_, info, err := NormalizeConfigWithPlanes(rawYAML, 0, defaultMTU, "", planes)
 	return info, err
 }
 
 func NormalizeIOSConfig(rawYAML []byte, tunFD int32, mtu int32, homeDir string) ([]byte, *TunSettingsInfo, error) {
-	if len(strings.TrimSpace(string(rawYAML))) == 0 {
-		return nil, nil, errors.New("config.yaml is empty")
-	}
-
-	var doc map[string]any
-	if err := yaml.Unmarshal(rawYAML, &doc); err != nil {
-		return nil, nil, fmt.Errorf("invalid YAML: %w", err)
-	}
-	if doc == nil {
-		return nil, nil, errors.New("config.yaml parsed as empty document")
-	}
-
-	// Disable standalone listener ports & HTTP controller inside the 50 MiB iOS extension.
-	doc["port"] = 0
-	doc["socks-port"] = 0
-	doc["redir-port"] = 0
-	doc["tproxy-port"] = 0
-	doc["mixed-port"] = 0
-	doc["allow-lan"] = false
-	doc["external-controller"] = ""
-	doc["geo-auto-update"] = false
-
-	// Ensure DNS is enabled for in-process TUN hijack without binding port 53.
-	dnsMap := ensureStringMap(doc, "dns")
-	dnsMap["enable"] = true
-	dnsMap["listen"] = ""
-	if _, ok := dnsMap["enhanced-mode"]; !ok {
-		dnsMap["enhanced-mode"] = "fake-ip"
-	}
-
-	// Determine IPv4 / IPv6 TUN CIDRs aligned with user's fake-ip-range or tun section.
-	tunMap := ensureStringMap(doc, "tun")
-	inet4CIDR := firstStringFromField(tunMap["inet4-address"])
-	if inet4CIDR == "" {
-		if fakeRange, ok := dnsMap["fake-ip-range"].(string); ok && strings.Contains(fakeRange, "/") {
-			inet4CIDR = fakeRange
-		} else {
-			inet4CIDR = defaultInet4CIDR
-		}
-	}
-	inet6CIDR := firstStringFromField(tunMap["inet6-address"])
-	if inet6CIDR == "" {
-		inet6CIDR = defaultInet6CIDR
-	}
-
-	p4, err := netip.ParsePrefix(inet4CIDR)
-	if err != nil || !p4.Addr().Is4() {
-		p4 = netip.MustParsePrefix(defaultInet4CIDR)
-		inet4CIDR = defaultInet4CIDR
-	}
-	p6, err := netip.ParsePrefix(inet6CIDR)
-	if err != nil || !p6.Addr().Is6() {
-		p6 = netip.MustParsePrefix(defaultInet6CIDR)
-		inet6CIDR = defaultInet6CIDR
-	}
-
-	effectiveMTU := int(mtu)
-	if effectiveMTU <= 0 {
-		effectiveMTU = defaultMTU
-	}
-
-	tunMap["enable"] = true
-	tunMap["stack"] = "gvisor"
-	tunMap["auto-route"] = false
-	tunMap["auto-detect-interface"] = false
-	tunMap["strict-route"] = false
-	tunMap["mtu"] = effectiveMTU
-	tunMap["inet4-address"] = []string{inet4CIDR}
-	tunMap["inet6-address"] = []string{inet6CIDR}
-	tunMap["dns-hijack"] = []string{"any:53", "tcp://any:53"}
-	if tunFD > 0 {
-		tunMap["file-descriptor"] = int(tunFD)
-	}
-
-	// Normalize Tailscale proxies so state-dir persists safely inside the App Group homeDir.
-	tsProxies := normalizeTailscaleProxies(doc, homeDir)
-
-	out, err := yaml.Marshal(doc)
-	if err != nil {
-		return nil, nil, fmt.Errorf("marshal normalized YAML: %w", err)
-	}
-
-	info := &TunSettingsInfo{
-		OK:               true,
-		Inet4:            p4.Addr().String(),
-		Inet4Mask:        ipv4PrefixMask(p4.Bits()),
-		Inet4Prefix:      p4.Bits(),
-		Inet6:            p6.Addr().String(),
-		Inet6Prefix:      p6.Bits(),
-		DNSServer:        p4.Addr().Next().String(),
-		MTU:              effectiveMTU,
-		TailscaleProxies: tsProxies,
-	}
-	return out, info, nil
+	return NormalizeConfigWithPlanes(rawYAML, tunFD, mtu, homeDir, defaultPlaneConfig)
 }
 
 func normalizeTailscaleProxies(doc map[string]any, homeDir string) []string {

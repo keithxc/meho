@@ -1,10 +1,7 @@
 package com.keithxc.meho.ui
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Typeface
-import android.net.Uri
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -31,7 +28,8 @@ class MehoWorkspaceView(
 ) : LinearLayout(ctx) {
 
     interface Callbacks {
-        fun onToggleVpn()
+        fun onToggleProxy()
+        fun onToggleTailnet()
         fun onAddVless()
         fun onEditVless(node: EditableVLESSNode)
         fun onEditTailscale()
@@ -47,11 +45,20 @@ class MehoWorkspaceView(
     private val topPrivacySlot = FrameLayout(ctx)
     private val topRefreshSlot = FrameLayout(ctx)
 
-    private val bannerContainer = LinearLayout(ctx)
+    private val bannersSection = MehoBannersSection(
+        ctx = ctx,
+        theme = theme,
+        controller = controller,
+        onOpenVpnSettings = callbacks::onOpenVpnSettings,
+        onDismissRender = { render() }
+    )
     private val heroStatusText = TextView(ctx)
     private val heroMetaRow = LinearLayout(ctx)
     private val autoBtnContainer = FrameLayout(ctx)
-    private val powerBtn = MehoGlassPowerButton(ctx, theme)
+    private val proxyBtn = MehoGlassPowerButton(ctx, theme, MehoIcon.GLOBE, "Proxy")
+    private val proxyBtnLabel = TextView(ctx)
+    private val tailnetBtn = MehoGlassPowerButton(ctx, theme, MehoIcon.NETWORK, "Tailnet")
+    private val tailnetBtnLabel = TextView(ctx)
 
     private val downSpeedTv = TextView(ctx)
     private val downTotalTv = TextView(ctx)
@@ -97,8 +104,7 @@ class MehoWorkspaceView(
             layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
-        bannerContainer.orientation = VERTICAL
-        bodyContent.addView(bannerContainer)
+        bodyContent.addView(bannersSection.container)
         bodyContent.addView(buildHeroSection())
         bodyContent.addView(theme.makeHairline(ctx))
         bodyContent.addView(nodesRulesSection.nodesContainer)
@@ -123,7 +129,7 @@ class MehoWorkspaceView(
 
     fun render(forceAll: Boolean = false) {
         renderTopBar()
-        renderBanners()
+        bannersSection.render()
         renderHeroAndTelemetry()
         nodesRulesSection.render(forceAll)
         logsYamlSection.render(forceAll)
@@ -166,7 +172,7 @@ class MehoWorkspaceView(
                 LayoutParams(theme.dp(11.5f), theme.dp(11.5f)).apply { marginStart = theme.dp(4f) }
             )
             setOnClickListener {
-                if (!controller.isConnected) return@setOnClickListener
+                if (!controller.isProxyActive) return@setOnClickListener
                 val opts = RoutingMode.entries.map { mode ->
                     val icon = when (mode) {
                         RoutingMode.RULE -> MehoIcon.SLIDERS_HORIZONTAL
@@ -178,7 +184,7 @@ class MehoWorkspaceView(
                 MehoAnchoredPopover.show(
                     anchor = topModeRow,
                     theme = theme,
-                    title = "Routing Mode",
+                    title = "Proxy Routing Mode",
                     options = opts,
                     selection = controller.tunnelStatus.routingMode,
                     onSelect = { controller.setMode(it) }
@@ -225,14 +231,14 @@ class MehoWorkspaceView(
         leftCol.addView(heroMetaRow)
         topRow.addView(leftCol)
 
-        autoBtnContainer.layoutParams = LayoutParams(theme.dp(32f), theme.dp(32f)).apply {
-            marginEnd = theme.dp(8f)
+        autoBtnContainer.layoutParams = LayoutParams(theme.dp(30f), theme.dp(30f)).apply {
+            marginEnd = theme.dp(6f)
         }
         autoBtnContainer.setOnClickListener { controller.setAutoReconnect(!controller.autoReconnect) }
         topRow.addView(autoBtnContainer)
 
-        powerBtn.setOnClickListener { callbacks.onToggleVpn() }
-        topRow.addView(powerBtn)
+        topRow.addView(buildPlaneSwitchSlot(proxyBtn, proxyBtnLabel, "Proxy", endMarginDp = 8f) { callbacks.onToggleProxy() })
+        topRow.addView(buildPlaneSwitchSlot(tailnetBtn, tailnetBtnLabel, "Tailnet", endMarginDp = 0f) { callbacks.onToggleTailnet() })
         hero.addView(topRow)
 
         val telemetryRow = LinearLayout(ctx).apply {
@@ -347,17 +353,20 @@ class MehoWorkspaceView(
         topDot.setDotColor(statusColor)
 
         val mode = controller.tunnelStatus.routingMode
-        val modeIcon = when (mode) {
-            RoutingMode.RULE -> MehoIcon.SLIDERS_HORIZONTAL
-            RoutingMode.GLOBAL -> MehoIcon.GLOBE
-            RoutingMode.DIRECT -> MehoIcon.ZAP
+        val proxyOn = controller.isProxyActive
+        val isSplit = controller.isSplitTunnelActive
+        val modeIcon = when {
+            isSplit -> MehoIcon.NETWORK
+            mode == RoutingMode.RULE -> MehoIcon.SLIDERS_HORIZONTAL
+            mode == RoutingMode.GLOBAL -> MehoIcon.GLOBE
+            else -> MehoIcon.ZAP
         }
         topModeIcon.setImageDrawable(
-            LucideDrawable(modeIcon, theme.dp(14f), if (controller.isConnected) theme.ink else theme.secondary, 1.85f)
+            LucideDrawable(modeIcon, theme.dp(14f), if (proxyOn) theme.ink else theme.secondary, 1.85f)
         )
-        topModeText.text = mode.title
-        topModeText.setTextColor(if (controller.isConnected) theme.ink else theme.secondary)
-        topModeRow.alpha = if (controller.isConnected) 1f else 0.72f
+        topModeText.text = if (isSplit) "Split" else mode.title
+        topModeText.setTextColor(if (proxyOn) theme.ink else theme.secondary)
+        topModeRow.alpha = if (proxyOn) 1f else 0.55f
 
         topPrivacySlot.removeAllViews()
         val masked = controller.privacy.isMasked
@@ -389,109 +398,48 @@ class MehoWorkspaceView(
         )
     }
 
-    private fun renderBanners() {
-        bannerContainer.removeAllViews()
-        val priv = controller.privacy
-
-        controller.errorBanner?.let { err ->
-            val actionLabel = if (err.contains("VPN", ignoreCase = true)) "Settings" else null
-            bannerContainer.addView(
-                buildBannerRow(
-                    MehoUiHelpers.smallIcon(ctx, theme, MehoIcon.ALERT_TRIANGLE, 14f, theme.crimson),
-                    priv.text(err),
-                    theme.crimson,
-                    actionText = actionLabel,
-                    onAction = if (actionLabel != null) callbacks::onOpenVpnSettings else null
-                ) { controller.errorBanner = null; render() }
-            )
-            bannerContainer.addView(theme.makeHairline(ctx))
+    private fun buildPlaneSwitchSlot(
+        btn: MehoGlassPowerButton,
+        caption: TextView,
+        title: String,
+        endMarginDp: Float,
+        onClick: () -> Unit
+    ): LinearLayout = LinearLayout(ctx).apply {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            if (endMarginDp > 0f) marginEnd = theme.dp(endMarginDp)
         }
-
-        controller.noticeBanner?.let { notice ->
-            val dot = MehoDotView(ctx, theme, 5.5f).apply { setDotColor(theme.accent) }
-            bannerContainer.addView(
-                buildBannerRow(dot, priv.text(notice), theme.secondary) {
-                    controller.noticeBanner = null; render()
-                }
-            )
-            bannerContainer.addView(theme.makeHairline(ctx))
-        }
-
-        controller.tailscaleAuthURL?.let { authUrl ->
-            val row = LinearLayout(ctx).apply {
-                orientation = HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, theme.dp(6f), 0, theme.dp(6f))
+        btn.setOnClickListener { onClick() }
+        addView(btn)
+        caption.apply {
+            text = title
+            MehoTheme.sp(this, 9.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(theme.secondary)
+            maxLines = 1
+            layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = theme.dp(2f)
             }
-            row.addView(MehoUiHelpers.smallIcon(ctx, theme, MehoIcon.LOCK, 14f, theme.accent))
-            row.addView(LinearLayout(ctx).apply {
-                orientation = VERTICAL
-                layoutParams = LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = theme.dp(8f) }
-                addView(TextView(ctx).apply {
-                    text = "Tailscale Authorization"
-                    MehoTheme.sp(this, 12f)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    setTextColor(theme.ink)
-                })
-                addView(TextView(ctx).apply {
-                    text = priv.url(authUrl)
-                    MehoTheme.sp(this, 11f)
-                    typeface = Typeface.MONOSPACE
-                    setTextColor(theme.secondary)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.MIDDLE
-                })
-            })
-            row.addView(MehoUiHelpers.iconButton(ctx, theme, MehoIcon.EXTERNAL_LINK, 14f, theme.accent, 28f, 28f, contentDesc = "Open Auth URL") {
-                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl))) }
-            })
-            bannerContainer.addView(row)
-            bannerContainer.addView(theme.makeHairline(ctx))
         }
+        addView(caption)
     }
-
-    private fun buildBannerRow(
-        leading: View,
-        text: String,
-        textColor: Int,
-        actionText: String? = null,
-        onAction: (() -> Unit)? = null,
-        onDismiss: () -> Unit
-    ): LinearLayout =
-        LinearLayout(ctx).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, theme.dp(6f), 0, theme.dp(6f))
-            addView(leading)
-            addView(TextView(ctx).apply {
-                this.text = text
-                MehoTheme.sp(this, 12f)
-                setTextColor(textColor)
-                layoutParams = LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginStart = theme.dp(8f)
-                    marginEnd = theme.dp(6f)
-                }
-            })
-            if (actionText != null && onAction != null) {
-                addView(TextView(ctx).apply {
-                    this.text = actionText
-                    MehoTheme.sp(this, 11.5f)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    setTextColor(theme.accent)
-                    setPadding(theme.dp(6f), theme.dp(4f), theme.dp(6f), theme.dp(4f))
-                    setOnClickListener { onAction() }
-                })
-            }
-            addView(MehoUiHelpers.iconButton(ctx, theme, MehoIcon.X, 13f, theme.secondary, 24f, 24f, contentDesc = "Dismiss", onClick = onDismiss))
-        }
 
     private fun renderHeroAndTelemetry() {
         heroStatusText.text = controller.statusLabel
-        powerBtn.setPowerState(controller.isConnected, controller.isTransitioning)
+        proxyBtn.setPowerState(controller.isProxyActive, controller.isTransitioning && controller.planeState.proxyEnabled)
+        proxyBtnLabel.setTextColor(if (controller.isProxyActive) theme.accent else theme.secondary)
+        tailnetBtn.setPowerState(controller.isTailnetActive, controller.isTransitioning && controller.planeState.tailnetEnabled)
+        tailnetBtnLabel.setTextColor(if (controller.isTailnetActive) theme.accent else theme.secondary)
 
         heroMetaRow.removeAllViews()
-        heroMetaRow.addView(MehoUiHelpers.smallIcon(ctx, theme, MehoIcon.GLOBE, 10.5f, theme.secondary, 1.8f))
-        heroMetaRow.addView(metaLabel(controller.ruleSwitches.countryMode.rawValue.uppercase(), 3f))
+        if (controller.isSplitTunnelActive) {
+            heroMetaRow.addView(MehoUiHelpers.smallIcon(ctx, theme, MehoIcon.NETWORK, 10.5f, theme.secondary, 1.8f))
+            heroMetaRow.addView(metaLabel("Split Tunnel", 3f))
+        } else {
+            heroMetaRow.addView(MehoUiHelpers.smallIcon(ctx, theme, MehoIcon.GLOBE, 10.5f, theme.secondary, 1.8f))
+            heroMetaRow.addView(metaLabel(controller.ruleSwitches.countryMode.rawValue.uppercase(), 3f))
+        }
         if (controller.isConnected) {
             heroMetaRow.addView(
                 MehoUiHelpers.smallIcon(ctx, theme, MehoIcon.CLOCK, 10.5f, theme.secondary, 1.8f),
@@ -504,7 +452,7 @@ class MehoWorkspaceView(
             )
             heroMetaRow.addView(metaLabel(controller.tunnelStatus.connectionsCount.toString(), 2.5f, mono = true))
         } else {
-            heroMetaRow.addView(metaLabel("VLESS + Tailnet", 7f))
+            heroMetaRow.addView(metaLabel("Proxy · Tailnet", 7f))
         }
 
         autoBtnContainer.removeAllViews()

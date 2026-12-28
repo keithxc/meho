@@ -28,6 +28,9 @@ class MehoTileService : TileService() {
         if (state == MehoVpnService.State.CONNECTED || state == MehoVpnService.State.CONNECTING) {
             MehoVpnService.stopService(applicationContext)
         } else {
+            val storage = MehoStorage(applicationContext)
+            val restored = storage.loadPlaneState().restoredLastActive()
+            storage.savePlaneState(restored)
             val prep = VpnService.prepare(applicationContext)
             if (prep != null) {
                 val open = Intent(applicationContext, MainActivity::class.java)
@@ -59,10 +62,15 @@ class MehoTileService : TileService() {
         tile.label = "Meho"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = when (state) {
-                MehoVpnService.State.CONNECTED -> "${snap.routingMode.title} · ${snap.countryCode}"
+                MehoVpnService.State.CONNECTED -> when {
+                    snap.proxyEnabled && snap.tailnetEnabled -> "Proxy · Tailnet"
+                    !snap.proxyEnabled && snap.tailnetEnabled -> "Tailnet · Split"
+                    snap.proxyEnabled && !snap.tailnetEnabled -> "Proxy · ${snap.routingMode.title}"
+                    else -> "${snap.routingMode.title} · ${snap.countryCode}"
+                }
                 MehoVpnService.State.CONNECTING -> "Connecting…"
                 MehoVpnService.State.DISCONNECTING -> "Disconnecting…"
-                MehoVpnService.State.DISCONNECTED -> "Disconnected"
+                MehoVpnService.State.DISCONNECTED -> "Off"
             }
         }
         tile.state = when (state) {

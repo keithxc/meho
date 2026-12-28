@@ -36,6 +36,8 @@ class MehoVpnService : VpnService() {
     @Volatile
     private var tunPfd: ParcelFileDescriptor? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var activeSplitTunnel: Boolean = false
+    private var activeTailnetDomains: List<String> = emptyList()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -78,30 +80,90 @@ class MehoVpnService : VpnService() {
         val storage = MehoStorage(applicationContext)
         val yaml = storage.loadConfig()
         val homeDir = storage.homeDir.absolutePath
+        var planes = storage.loadPlaneState()
+        if (!planes.isAnyEnabled) {
+            planes = planes.restoredLastActive()
+            storage.savePlaneState(planes)
+        }
 
         try {
             MehoCoreBridge.ensureLoaded()
-            val tunJson = MehoCoreBridge.nativeExtractTunSettings(yaml)
+            val tunJson = MehoCoreBridge.nativeExtractTunSettingsEx(yaml, planes.proxyEnabled, planes.tailnetEnabled)
             val tun = TunSettingsResponse.fromJson(tunJson)
             if (!tun.ok) {
                 failStart(tun.error ?: "Invalid config.yaml")
                 return
             }
 
-            val builder = Builder()
-                .setSession("Meho")
-                .setMtu(tun.mtu)
-                .addAddress(tun.inet4, tun.inet4Prefix)
-                .addAddress(tun.inet6, tun.inet6Prefix)
-                .addDnsServer(tun.dnsServer)
-                .addRoute("0.0.0.0", 0)
-                .addRoute("::", 0)
-                .setBlocking(false)
+            val established = establishTun(tun)
+            if (established == null) {
+                failStart("VPN permission not granted")
+                return
+            }
+            tunPfd = established
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                builder.setMetered(false)
+            // Bind VpnService.protect(fd) before starting Go engine so VLESS & Tailscale sockets bypass TUN.
+            MehoCoreBridge.nativeBindVpnService(this)
+
+            // Duplicate fd for Go sing-tun ownership while retaining ParcelFileDescriptor for guaranteed kernel teardown.
+            val dupFd = ParcelFileDescriptor.dup(established.fileDescriptor).detachFd()
+            val startRaw = MehoCoreBridge.nativeStartEx(
+                homeDir = homeDir,
+                yamlText = yaml,
+                tunFd = dupFd,
+                mtu = tun.mtu,
+                memLimitBytes = MehoConfig.GO_MEMORY_BUDGET_BYTES,
+                proxyEnabled = planes.proxyEnabled,
+                tailnetEnabled = planes.tailnetEnabled
+            )
+            val startObj = JSONObject(startRaw)
+            if (!startObj.optBoolean("ok", false)) {
+                MehoCoreBridge.nativeUnbindVpnService()
+                runCatching { established.close() }
+                tunPfd = null
+                failStart(startObj.optString("error", "Core start failed"))
+                return
             }
 
+            activeSplitTunnel = tun.splitTunnel
+            activeTailnetDomains = tun.tailnetDomains
+            registerNetworkCallback()
+            updateState(State.CONNECTED, null)
+            startForegroundWithNotification(notificationSubtitle(planes))
+            MehoController.getInstance(applicationContext).onServiceStateChanged(State.CONNECTED)
+        } catch (t: Throwable) {
+            MehoCoreBridge.nativeUnbindVpnService()
+            runCatching { tunPfd?.close() }
+            tunPfd = null
+            failStart(t.message ?: t.javaClass.simpleName)
+        }
+    }
+
+    private fun establishTun(tun: TunSettingsResponse): ParcelFileDescriptor? {
+        val builder = Builder()
+            .setSession("Meho")
+            .setMtu(tun.mtu)
+            .addAddress(tun.inet4, tun.inet4Prefix)
+            .addAddress(tun.inet6, tun.inet6Prefix)
+            .addDnsServer(tun.dnsServer)
+            .setBlocking(false)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            builder.setMetered(false)
+        }
+
+        if (tun.splitTunnel) {
+            // True OS-level Split-Tunnel (Tailnet Only): do NOT claim 0.0.0.0/0 or ::/0.
+            // Only Tailnet ranges and TUN DNS enter tun0; 100% of public traffic stays direct.
+            builder.addRoute("100.64.0.0", 10)
+            builder.addRoute("fd7a:115c:a1e0::", 48)
+            builder.addRoute(tun.dnsServer, 32)
+            for (domain in tun.tailnetDomains) {
+                runCatching { builder.addSearchDomain(domain) }
+            }
+        } else {
+            builder.addRoute("0.0.0.0", 0)
+            builder.addRoute("::", 0)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 // Exclude local LAN / loopback / link-local; keep 100.64.0.0/10 & fd7a:115c:a1e0::/48 inside TUN for Tailnet.
                 val excluded = listOf(
@@ -122,62 +184,87 @@ class MehoVpnService : VpnService() {
                     }
                 }
             }
-
-            // Double loop prevention: disallow our own package AND wire VpnService.protect(fd) into Mihomo + Tailscale.
-            runCatching { builder.addDisallowedApplication(packageName) }
-
-            val established = builder.establish()
-            if (established == null) {
-                failStart("VPN permission not granted")
-                return
-            }
-            tunPfd = established
-
-            // Bind VpnService.protect(fd) before starting Go engine so VLESS & Tailscale sockets bypass TUN.
-            MehoCoreBridge.nativeBindVpnService(this)
-
-            // Duplicate fd for Go sing-tun ownership while retaining ParcelFileDescriptor for guaranteed kernel teardown.
-            val dupFd = ParcelFileDescriptor.dup(established.fileDescriptor).detachFd()
-            val startRaw = MehoCoreBridge.nativeStart(
-                homeDir = homeDir,
-                yamlText = yaml,
-                tunFd = dupFd,
-                mtu = tun.mtu,
-                memLimitBytes = MehoConfig.GO_MEMORY_BUDGET_BYTES
-            )
-            val startObj = JSONObject(startRaw)
-            if (!startObj.optBoolean("ok", false)) {
-                MehoCoreBridge.nativeUnbindVpnService()
-                runCatching { established.close() }
-                tunPfd = null
-                failStart(startObj.optString("error", "Core start failed"))
-                return
-            }
-
-            registerNetworkCallback()
-            updateState(State.CONNECTED, null)
-            startForegroundWithNotification("Connected · VLESS + Tailnet")
-            MehoController.getInstance(applicationContext).onServiceStateChanged(State.CONNECTED)
-        } catch (t: Throwable) {
-            MehoCoreBridge.nativeUnbindVpnService()
-            runCatching { tunPfd?.close() }
-            tunPfd = null
-            failStart(t.message ?: t.javaClass.simpleName)
         }
+
+        // Double loop prevention: disallow our own package AND wire VpnService.protect(fd) into Mihomo + Tailscale.
+        runCatching { builder.addDisallowedApplication(packageName) }
+        return builder.establish()
+    }
+
+    private fun notificationSubtitle(planes: MehoPlaneState): String = when {
+        planes.proxyEnabled && planes.tailnetEnabled -> "Connected · Proxy + Tailnet"
+        !planes.proxyEnabled && planes.tailnetEnabled -> "Connected · Tailnet Only (Split)"
+        planes.proxyEnabled && !planes.tailnetEnabled -> "Connected · Proxy Only"
+        else -> "Connected"
     }
 
     private fun reloadTunnelInternal() {
         if (currentState != State.CONNECTED) return
+        val storage = MehoStorage(applicationContext)
+        val planes = storage.loadPlaneState()
+        if (!planes.isAnyEnabled) {
+            stopTunnelInternal()
+            return
+        }
         try {
             MehoCoreBridge.ensureLoaded()
-            val yaml = MehoStorage(applicationContext).loadConfig()
-            val raw = MehoCoreBridge.nativeReload(yaml)
-            val obj = JSONObject(raw)
-            if (!obj.optBoolean("ok", false)) {
-                lastError = obj.optString("error", "Reload failed")
-            } else {
-                lastError = null
+            val yaml = storage.loadConfig()
+            val tunJson = MehoCoreBridge.nativeExtractTunSettingsEx(yaml, planes.proxyEnabled, planes.tailnetEnabled)
+            val tun = TunSettingsResponse.fromJson(tunJson)
+            if (!tun.ok) {
+                lastError = tun.error ?: "Invalid configuration"
+                MehoController.getInstance(applicationContext).onServiceError(lastError!!)
+                return
             }
+
+            val needsReconfigure = (tun.splitTunnel != activeSplitTunnel) ||
+                (tun.splitTunnel && tun.tailnetDomains != activeTailnetDomains)
+
+            if (needsReconfigure) {
+                // Kernel routes must change (full tunnel <-> split tunnel): rebuild tun0 cleanly.
+                MehoCoreBridge.nativeStop()
+                runCatching { tunPfd?.close() }
+                tunPfd = null
+
+                val established = establishTun(tun)
+                if (established == null) {
+                    failStart("VPN permission revoked during split-tunnel switch")
+                    return
+                }
+                tunPfd = established
+                MehoCoreBridge.nativeBindVpnService(this)
+                val dupFd = ParcelFileDescriptor.dup(established.fileDescriptor).detachFd()
+                val startRaw = MehoCoreBridge.nativeStartEx(
+                    homeDir = storage.homeDir.absolutePath,
+                    yamlText = yaml,
+                    tunFd = dupFd,
+                    mtu = tun.mtu,
+                    memLimitBytes = MehoConfig.GO_MEMORY_BUDGET_BYTES,
+                    proxyEnabled = planes.proxyEnabled,
+                    tailnetEnabled = planes.tailnetEnabled
+                )
+                val obj = JSONObject(startRaw)
+                if (!obj.optBoolean("ok", false)) {
+                    MehoCoreBridge.nativeUnbindVpnService()
+                    runCatching { established.close() }
+                    tunPfd = null
+                    failStart(obj.optString("error", "Reconfigure failed"))
+                    return
+                }
+                activeSplitTunnel = tun.splitTunnel
+                activeTailnetDomains = tun.tailnetDomains
+                lastError = null
+            } else {
+                val raw = MehoCoreBridge.nativeReloadEx(yaml, planes.proxyEnabled, planes.tailnetEnabled)
+                val obj = JSONObject(raw)
+                if (!obj.optBoolean("ok", false)) {
+                    lastError = obj.optString("error", "Reload failed")
+                } else {
+                    lastError = null
+                }
+            }
+            startForegroundWithNotification(notificationSubtitle(planes))
+            updateState(State.CONNECTED, lastError)
             MehoController.getInstance(applicationContext).onServiceStateChanged(currentState)
         } catch (t: Throwable) {
             lastError = t.message

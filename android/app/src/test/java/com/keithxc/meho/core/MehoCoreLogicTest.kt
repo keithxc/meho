@@ -103,6 +103,34 @@ class MehoCoreLogicTest {
         assertTrue(detected.tailnetSplit)
         assertTrue(detected.antiDNSLeak)
         assertFalse(detected.cnAppsDirect)
+        assertFalse(yaml.contains("GEOSITE,geolocation-!cn,PROXY"))
+        assertTrue(yaml.contains("GEOSITE,apple,DIRECT"))
+        assertTrue(yaml.contains("AND,((NETWORK,UDP),(DST-PORT,123)),DIRECT"))
+
+        val cnYAML = MehoYAMLConfigEditor.applyRuleSwitches(BuiltinRuleSwitches(), yaml)
+        assertTrue(cnYAML.contains("DOMAIN-SUFFIX,weixin.qq.com,DIRECT"))
+        assertTrue(cnYAML.contains("DOMAIN-SUFFIX,xhslink.com,DIRECT"))
+        assertTrue(cnYAML.contains("GEOSITE,steam@cn,DIRECT"))
+        assertTrue(cnYAML.contains("GEOSITE,cn,DIRECT"))
+        assertTrue(cnYAML.contains("GEOSITE,gfw,PROXY"))
+        assertTrue(cnYAML.contains("GEOSITE,geolocation-!cn,PROXY"))
+        assertTrue(cnYAML.contains("\"geosite:cn,private\":"))
+        assertFalse(cnYAML.contains("DOMAIN-SUFFIX,qq.com,DIRECT"))
+        assertTrue(cnYAML.indexOf("GEOSITE,geolocation-!cn,PROXY") < cnYAML.indexOf("GEOIP,cn,DIRECT"))
+    }
+
+    @Test
+    fun planeStateTracksSplitTunnelAndRestoresLastActive() {
+        var planes = MehoPlaneState()
+        planes = planes.withPlanes(proxy = false, tailnet = true)
+        assertTrue(planes.isSplitTunnel)
+        assertEquals("Tailnet Only", planes.connectedTitle)
+        assertEquals("Tailnet · Split", planes.shortSummary)
+        planes = planes.withPlanes(proxy = false, tailnet = false)
+        assertFalse(planes.isAnyEnabled)
+        planes = planes.restoredLastActive()
+        assertFalse(planes.proxyEnabled)
+        assertTrue(planes.tailnetEnabled)
     }
 
     @Test

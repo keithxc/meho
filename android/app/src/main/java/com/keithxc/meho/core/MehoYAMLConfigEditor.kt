@@ -8,102 +8,6 @@ import java.net.URI
  * direct rules while preserving custom sections (hosts, sniffer, tun, extra DNS entries).
  */
 object MehoYAMLConfigEditor {
-    val appleDirectRules = listOf(
-        "DOMAIN-SUFFIX,apple.com,DIRECT",
-        "DOMAIN-SUFFIX,icloud.com,DIRECT",
-        "DOMAIN-SUFFIX,cdn-apple.com,DIRECT",
-        "DOMAIN-SUFFIX,mzstatic.com,DIRECT",
-        "DOMAIN-SUFFIX,aaplimg.com,DIRECT"
-    )
-
-    val cnAppsDirectRules = listOf(
-        "DOMAIN-SUFFIX,qq.com,DIRECT",
-        "DOMAIN-SUFFIX,weixin.qq.com,DIRECT",
-        "DOMAIN-SUFFIX,wechat.com,DIRECT",
-        "DOMAIN-SUFFIX,qpic.cn,DIRECT",
-        "DOMAIN-SUFFIX,gtimg.cn,DIRECT",
-        "DOMAIN-SUFFIX,xiaohongshu.com,DIRECT",
-        "DOMAIN-SUFFIX,xhscdn.com,DIRECT",
-        "DOMAIN-SUFFIX,taobao.com,DIRECT",
-        "DOMAIN-SUFFIX,tmall.com,DIRECT",
-        "DOMAIN-SUFFIX,alicdn.com,DIRECT",
-        "DOMAIN-SUFFIX,aliyuncs.com,DIRECT",
-        "DOMAIN-SUFFIX,alipay.com,DIRECT",
-        "DOMAIN-SUFFIX,jd.com,DIRECT",
-        "DOMAIN-SUFFIX,360buyimg.com,DIRECT",
-        "DOMAIN-SUFFIX,bilibili.com,DIRECT",
-        "DOMAIN-SUFFIX,hdslb.com,DIRECT",
-        "DOMAIN-SUFFIX,biliapi.net,DIRECT",
-        "DOMAIN-SUFFIX,douyin.com,DIRECT",
-        "DOMAIN-SUFFIX,bytedance.com,DIRECT",
-        "DOMAIN-SUFFIX,toutiao.com,DIRECT",
-        "DOMAIN-SUFFIX,baidu.com,DIRECT",
-        "DOMAIN-SUFFIX,bdstatic.com,DIRECT",
-        "DOMAIN-SUFFIX,zhihu.com,DIRECT",
-        "DOMAIN-SUFFIX,weibo.com,DIRECT",
-        "DOMAIN-SUFFIX,163.com,DIRECT",
-        "DOMAIN-SUFFIX,126.net,DIRECT",
-        "DOMAIN-SUFFIX,meituan.com,DIRECT",
-        "DOMAIN-SUFFIX,dianping.com,DIRECT",
-        "DOMAIN-SUFFIX,steamcontent.com,DIRECT",
-        "DOMAIN-SUFFIX,steamserver.net,DIRECT"
-    )
-
-    val overseasProxyRules = listOf(
-        "DOMAIN-SUFFIX,google.com,PROXY",
-        "DOMAIN-SUFFIX,googleapis.com,PROXY",
-        "DOMAIN-SUFFIX,googlevideo.com,PROXY",
-        "DOMAIN-SUFFIX,googleusercontent.com,PROXY",
-        "DOMAIN-SUFFIX,gstatic.com,PROXY",
-        "DOMAIN-SUFFIX,youtube.com,PROXY",
-        "DOMAIN-SUFFIX,ytimg.com,PROXY",
-        "DOMAIN-SUFFIX,youtu.be,PROXY",
-        "DOMAIN-SUFFIX,github.com,PROXY",
-        "DOMAIN-SUFFIX,githubusercontent.com,PROXY",
-        "DOMAIN-SUFFIX,githubassets.com,PROXY",
-        "DOMAIN-SUFFIX,x.com,PROXY",
-        "DOMAIN-SUFFIX,twitter.com,PROXY",
-        "DOMAIN-SUFFIX,twimg.com,PROXY",
-        "DOMAIN-SUFFIX,t.co,PROXY",
-        "DOMAIN-SUFFIX,openai.com,PROXY",
-        "DOMAIN-SUFFIX,chatgpt.com,PROXY",
-        "DOMAIN-SUFFIX,anthropic.com,PROXY",
-        "DOMAIN-SUFFIX,claude.ai,PROXY",
-        "DOMAIN-SUFFIX,telegram.org,PROXY",
-        "DOMAIN-SUFFIX,t.me,PROXY",
-        "DOMAIN-SUFFIX,discord.com,PROXY",
-        "DOMAIN-SUFFIX,discordapp.com,PROXY",
-        "DOMAIN-SUFFIX,reddit.com,PROXY",
-        "DOMAIN-SUFFIX,redd.it,PROXY",
-        "DOMAIN-SUFFIX,wikipedia.org,PROXY",
-        "DOMAIN-SUFFIX,threads.net,PROXY",
-        "DOMAIN-SUFFIX,instagram.com,PROXY",
-        "DOMAIN-SUFFIX,bsky.app,PROXY"
-    )
-
-    val lanDirectRules = listOf(
-        "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
-        "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
-        "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
-        "IP-CIDR,127.0.0.0/8,DIRECT,no-resolve",
-        "IP-CIDR,169.254.0.0/16,DIRECT,no-resolve",
-        "IP-CIDR6,::1/128,DIRECT,no-resolve",
-        "IP-CIDR6,fc00::/7,DIRECT,no-resolve",
-        "IP-CIDR6,fe80::/10,DIRECT,no-resolve",
-        "DOMAIN-SUFFIX,local,DIRECT",
-        "DOMAIN-SUFFIX,lan,DIRECT"
-    )
-
-    val invalidBlockRules = listOf(
-        "DOMAIN-REGEX,^[^.]+$,REJECT",
-        "DOMAIN-SUFFIX,example,REJECT",
-        "DOMAIN-SUFFIX,invalid,REJECT",
-        "IP-CIDR,192.0.2.0/24,REJECT,no-resolve",
-        "IP-CIDR,198.51.100.0/24,REJECT,no-resolve",
-        "IP-CIDR,203.0.113.0/24,REJECT,no-resolve",
-        "IP-CIDR6,2001:db8::/32,REJECT,no-resolve"
-    )
-
     data class ParsedNodes(
         val vless: List<EditableVLESSNode>,
         val tailscale: EditableTailscaleNode?
@@ -183,11 +87,17 @@ object MehoYAMLConfigEditor {
             countryMode = country,
             tailnetSplit = upperSet.any { it.contains("100.64.0.0/10,TAILNET") || it.contains("100.64.0.0/10,TAILSCALE") },
             lanDirect = upperSet.any { it.startsWith("IP-CIDR,192.168.0.0/16,DIRECT") },
-            appleDirect = "DOMAIN-SUFFIX,APPLE.COM,DIRECT" in upperSet || "DOMAIN-SUFFIX,ICLOUD.COM,DIRECT" in upperSet,
-            cnAppsDirect = "DOMAIN-SUFFIX,TAOBAO.COM,DIRECT" in upperSet ||
-                "DOMAIN-SUFFIX,BILIBILI.COM,DIRECT" in upperSet ||
-                "DOMAIN-SUFFIX,WECHAT.COM,DIRECT" in upperSet,
-            overseasFastProxy = "DOMAIN-SUFFIX,GOOGLE.COM,PROXY" in upperSet || "DOMAIN-SUFFIX,GITHUB.COM,PROXY" in upperSet,
+            appleDirect = "GEOSITE,APPLE,DIRECT" in upperSet ||
+                "DOMAIN-SUFFIX,APPLE.COM,DIRECT" in upperSet ||
+                "DOMAIN-SUFFIX,ICLOUD.COM,DIRECT" in upperSet,
+            cnAppsDirect = "GEOSITE,CN,DIRECT" in upperSet ||
+                "DOMAIN-SUFFIX,WECHAT.COM,DIRECT" in upperSet ||
+                "DOMAIN-SUFFIX,XIAOHONGSHU.COM,DIRECT" in upperSet ||
+                "DOMAIN-SUFFIX,TAOBAO.COM,DIRECT" in upperSet ||
+                "DOMAIN-SUFFIX,BILIBILI.COM,DIRECT" in upperSet,
+            overseasFastProxy = "GEOSITE,GFW,PROXY" in upperSet ||
+                "DOMAIN-SUFFIX,GOOGLE.COM,PROXY" in upperSet ||
+                "DOMAIN-SUFFIX,GITHUB.COM,PROXY" in upperSet,
             blockInvalidDomains = "DOMAIN-SUFFIX,INVALID,REJECT" in upperSet || "DOMAIN-REGEX,^[^.]+$,REJECT" in upperSet,
             antiDNSLeak = yaml.contains("#PROXY")
         )
@@ -243,9 +153,7 @@ object MehoYAMLConfigEditor {
 
     fun applyRuleSwitches(switches: BuiltinRuleSwitches, yaml: String): String {
         val currentRules = extractRules(yaml)
-        val managed = (appleDirectRules + cnAppsDirectRules + overseasProxyRules + lanDirectRules + invalidBlockRules)
-            .map { it.uppercase() }
-            .toSet()
+        val managed = MehoRulePresets.allManagedUpper
 
         val baseDomain = detectMagicDNSBaseDomain(yaml) ?: "example.com"
         val baseSuffixUpper = "DOMAIN-SUFFIX,${baseDomain.uppercase()},"
@@ -284,12 +192,18 @@ object MehoYAMLConfigEditor {
                 )
             )
         }
-        if (switches.lanDirect) appendUnique(lanDirectRules)
-        if (switches.blockInvalidDomains) appendUnique(invalidBlockRules)
+        if (switches.lanDirect) appendUnique(MehoRulePresets.lanDirectRules)
+        if (switches.blockInvalidDomains) appendUnique(MehoRulePresets.invalidBlockRules)
         appendUnique(preserved)
-        if (switches.appleDirect) appendUnique(appleDirectRules)
-        if (switches.cnAppsDirect) appendUnique(cnAppsDirectRules)
-        if (switches.overseasFastProxy) appendUnique(overseasProxyRules)
+        if (switches.lanDirect) appendUnique(MehoRulePresets.ntpDirectRules)
+        if (switches.cnAppsDirect) appendUnique(MehoRulePresets.cnAppsDirectRules)
+        if (switches.appleDirect) appendUnique(MehoRulePresets.appleDirectRules)
+        if (switches.overseasFastProxy) {
+            appendUnique(MehoRulePresets.overseasProxyRules)
+            if (switches.countryMode == CountryDirectMode.CN) {
+                appendUnique(MehoRulePresets.cnNonCNGeoProxyRules)
+            }
+        }
         switches.countryMode.tldSuffix?.let { tld ->
             appendUnique(listOf("DOMAIN-SUFFIX,$tld,DIRECT", "GEOIP,$tld,DIRECT"))
         }
@@ -297,6 +211,7 @@ object MehoYAMLConfigEditor {
 
         var updated = replaceSection("rules", renderRulesSection(next), yaml)
         updated = updateAntiDNSLeak(switches.antiDNSLeak, updated)
+        updated = updateCountryDNSPolicy(switches.countryMode, updated)
         return updated
     }
 
@@ -444,6 +359,55 @@ object MehoYAMLConfigEditor {
             yaml.replace("https://1.1.1.1/dns-query#PROXY", "https://1.1.1.1/dns-query")
                 .replace("https://8.8.8.8/dns-query#PROXY", "https://8.8.8.8/dns-query")
         }
+
+    private fun updateCountryDNSPolicy(countryMode: CountryDirectMode, yaml: String): String {
+        val lines = yaml.split('\n').toMutableList()
+        val policyIdx = lines.indexOfFirst { it.trim() == "nameserver-policy:" }
+        if (policyIdx < 0) return yaml
+        val policyIndent = lines[policyIdx].takeWhile { it == ' ' }.length
+        var endIdx = policyIdx + 1
+        while (endIdx < lines.size) {
+            val line = lines[endIdx]
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) break
+            val indent = line.takeWhile { it == ' ' }.length
+            if (indent <= policyIndent && !trimmed.startsWith("#")) break
+            endIdx++
+        }
+
+        val kept = mutableListOf<String>()
+        var skipping = false
+        var skipIndent = 0
+        for (i in (policyIdx + 1) until endIdx) {
+            val line = lines[i]
+            val trimmed = line.trim()
+            val indent = line.takeWhile { it == ' ' }.length
+            if (skipping) {
+                if (indent > skipIndent || trimmed.startsWith("- ")) continue
+                skipping = false
+            }
+            val low = trimmed.lowercase()
+            if (low.startsWith("\"geosite:cn") || low.startsWith("'geosite:cn") || low.startsWith("geosite:cn") ||
+                low.startsWith("\"+.cn\":") || low.startsWith("'+.cn':") || low.startsWith("+.cn:")
+            ) {
+                skipping = true
+                skipIndent = indent
+                continue
+            }
+            kept.add(line)
+        }
+
+        if (countryMode == CountryDirectMode.CN) {
+            val entryIndent = " ".repeat(policyIndent + 2)
+            val itemIndent = " ".repeat(policyIndent + 4)
+            kept.add("$entryIndent\"geosite:cn,private\":")
+            kept.add("$itemIndent- https://dns.alidns.com/dns-query")
+            kept.add("$itemIndent- https://doh.pub/dns-query")
+        }
+
+        val out = lines.subList(0, policyIdx + 1) + kept + lines.subList(endIdx, lines.size)
+        return out.joinToString("\n")
+    }
 
     private fun detectMagicDNSBaseDomain(yaml: String): String? {
         for (raw in yaml.split('\n')) {

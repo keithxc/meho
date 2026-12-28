@@ -7,6 +7,8 @@ struct MehoWidgetBundle: WidgetBundle {
         MehoDashboardWidget()
         if #available(iOS 18.0, *) {
             MehoVPNControlWidget()
+            MehoProxyControlWidget()
+            MehoTailnetControlWidget()
             MehoModeControlWidget()
         }
     }

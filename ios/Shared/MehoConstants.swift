@@ -7,6 +7,8 @@ enum MehoConstants {
     static let defaultDelayTestURL = "https://www.gstatic.com/generate_204"
     static let dashboardWidgetKind = "MehoDashboardWidget"
     static let vpnControlKind = "MehoVPNControlWidget"
+    static let proxyControlKind = "MehoProxyControlWidget"
+    static let tailnetControlKind = "MehoTailnetControlWidget"
     static let modeControlKind = "MehoModeControlWidget"
 
     static var appBundleID: String {

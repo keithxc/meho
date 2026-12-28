@@ -43,6 +43,8 @@ class MehoStorage(context: Context) {
 
     fun geoIPSizeBytes(): Long? = geoIPFile.takeIf { it.isFile && it.length() > 0 }?.length()
 
+    fun geoSiteSizeBytes(): Long? = geoSiteFile.takeIf { it.isFile && it.length() > 0 }?.length()
+
     fun clearTailscaleState() {
         val dir = tailscaleStateDir
         if (dir.exists()) {
@@ -56,10 +58,35 @@ class MehoStorage(context: Context) {
         prefs.edit().putBoolean(KEY_AUTO_RECONNECT, enabled).apply()
     }
 
+    fun loadPlaneState(): MehoPlaneState {
+        val raw = prefs.getString(KEY_PLANES, null) ?: return MehoPlaneState()
+        return runCatching {
+            val obj = JSONObject(raw)
+            MehoPlaneState(
+                proxyEnabled = obj.optBoolean("proxyEnabled", true),
+                tailnetEnabled = obj.optBoolean("tailnetEnabled", true),
+                lastActiveProxy = obj.optBoolean("lastActiveProxy", true),
+                lastActiveTailnet = obj.optBoolean("lastActiveTailnet", true)
+            )
+        }.getOrElse { MehoPlaneState() }
+    }
+
+    fun savePlaneState(state: MehoPlaneState) {
+        val obj = JSONObject()
+            .put("proxyEnabled", state.proxyEnabled)
+            .put("tailnetEnabled", state.tailnetEnabled)
+            .put("lastActiveProxy", state.lastActiveProxy)
+            .put("lastActiveTailnet", state.lastActiveTailnet)
+        prefs.edit().putString(KEY_PLANES, obj.toString()).commit()
+    }
+
     fun saveWidgetSnapshot(snap: MehoWidgetSnapshot) {
         val obj = JSONObject()
             .put("connected", snap.connected)
             .put("transitioning", snap.transitioning)
+            .put("proxyEnabled", snap.proxyEnabled)
+            .put("tailnetEnabled", snap.tailnetEnabled)
+            .put("splitTunnel", snap.splitTunnel)
             .put("statusText", snap.statusText)
             .put("routingMode", snap.routingMode.rawValue)
             .put("countryCode", snap.countryCode)
@@ -80,9 +107,15 @@ class MehoStorage(context: Context) {
         val raw = prefs.getString(KEY_WIDGET_SNAPSHOT, null) ?: return MehoWidgetSnapshot()
         return runCatching {
             val obj = JSONObject(raw)
+            val conn = obj.optBoolean("connected", false)
+            val proxyOn = obj.optBoolean("proxyEnabled", conn)
+            val tailnetOn = obj.optBoolean("tailnetEnabled", conn)
             MehoWidgetSnapshot(
-                connected = obj.optBoolean("connected", false),
+                connected = conn,
                 transitioning = obj.optBoolean("transitioning", false),
+                proxyEnabled = proxyOn,
+                tailnetEnabled = tailnetOn,
+                splitTunnel = obj.optBoolean("splitTunnel", !proxyOn && tailnetOn),
                 statusText = obj.optString("statusText", "Disconnected"),
                 routingMode = RoutingMode.fromRaw(obj.optString("routingMode", "rule")),
                 countryCode = obj.optString("countryCode", "CN"),
@@ -111,6 +144,7 @@ class MehoStorage(context: Context) {
 
     companion object {
         private const val KEY_AUTO_RECONNECT = "meho.autoReconnect.v1"
+        private const val KEY_PLANES = "meho.planes.v1"
         private const val KEY_WIDGET_SNAPSHOT = "meho.widgetSnapshot.v1"
     }
 }

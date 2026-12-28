@@ -44,6 +44,10 @@ enum MehoPaths {
         homeDirURL.appendingPathComponent("widget_snapshot.json", isDirectory: false)
     }
 
+    static var planesFileURL: URL {
+        homeDirURL.appendingPathComponent("planes.json", isDirectory: false)
+    }
+
     static func fileSize(at url: URL) -> Int64? {
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
               let size = attrs[.size] as? NSNumber else {
@@ -74,5 +78,21 @@ enum MehoPaths {
             try FileManager.default.removeItem(at: tailscaleDirURL)
         }
         try FileManager.default.createDirectory(at: tailscaleDirURL, withIntermediateDirectories: true)
+    }
+}
+
+enum MehoPlaneStore {
+    static func load() -> MehoPlaneState {
+        guard let data = try? Data(contentsOf: MehoPaths.planesFileURL),
+              let state = try? JSONDecoder().decode(MehoPlaneState.self, from: data) else {
+            return MehoPlaneState()
+        }
+        return state
+    }
+
+    static func save(_ state: MehoPlaneState) {
+        guard let data = try? JSONEncoder().encode(state) else { return }
+        try? FileManager.default.createDirectory(at: MehoPaths.homeDirURL, withIntermediateDirectories: true)
+        try? data.write(to: MehoPaths.planesFileURL, options: .atomic)
     }
 }

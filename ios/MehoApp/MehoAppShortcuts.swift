@@ -13,6 +13,24 @@ struct MehoAppShortcuts: AppShortcutsProvider {
             systemImageName: "power"
         )
         AppShortcut(
+            intent: ToggleMehoProxyIntent(),
+            phrases: [
+                "Toggle \(.applicationName) Proxy",
+                "Switch \(.applicationName) Proxy",
+            ],
+            shortTitle: "Toggle Proxy",
+            systemImageName: "globe"
+        )
+        AppShortcut(
+            intent: ToggleMehoTailnetIntent(),
+            phrases: [
+                "Toggle \(.applicationName) Tailnet",
+                "Switch \(.applicationName) Tailnet",
+            ],
+            shortTitle: "Toggle Tailnet",
+            systemImageName: "network"
+        )
+        AppShortcut(
             intent: CycleMehoModeIntent(),
             phrases: [
                 "Switch \(.applicationName) mode",

@@ -7,6 +7,9 @@ import WidgetKit
 /// Contains friendly node labels and telemetry only — zero raw IPs, domains, ports, or keys.
 struct MehoWidgetSnapshot: Codable, Equatable {
     var connected: Bool
+    var proxyEnabled: Bool
+    var tailnetEnabled: Bool
+    var splitTunnel: Bool
     var statusText: String
     var routingMode: RoutingMode
     var countryLabel: String
@@ -34,8 +37,90 @@ struct MehoWidgetSnapshot: Codable, Equatable {
         return first.isEmpty ? "Rule" : first
     }
 
+    var planeSummary: String {
+        guard connected else { return "Standby" }
+        switch (proxyEnabled, tailnetEnabled) {
+        case (true, true): return "Proxy · Tailnet"
+        case (false, true): return "Tailnet · Split"
+        case (true, false): return "Proxy Only"
+        case (false, false): return "Standby"
+        }
+    }
+
+    init(
+        connected: Bool,
+        proxyEnabled: Bool,
+        tailnetEnabled: Bool,
+        splitTunnel: Bool,
+        statusText: String,
+        routingMode: RoutingMode,
+        countryLabel: String,
+        activeProxyName: String,
+        activeProxyDelayMs: Int,
+        tailscaleHostname: String,
+        tailscaleDelayMs: Int,
+        downSpeed: Int64,
+        upSpeed: Int64,
+        downTotal: Int64,
+        upTotal: Int64,
+        connectionsCount: Int,
+        uptimeSeconds: Int64,
+        physFootprintBytes: UInt64,
+        memoryLimitBytes: UInt64,
+        updatedAt: Date
+    ) {
+        self.connected = connected
+        self.proxyEnabled = proxyEnabled
+        self.tailnetEnabled = tailnetEnabled
+        self.splitTunnel = splitTunnel
+        self.statusText = statusText
+        self.routingMode = routingMode
+        self.countryLabel = countryLabel
+        self.activeProxyName = activeProxyName
+        self.activeProxyDelayMs = activeProxyDelayMs
+        self.tailscaleHostname = tailscaleHostname
+        self.tailscaleDelayMs = tailscaleDelayMs
+        self.downSpeed = downSpeed
+        self.upSpeed = upSpeed
+        self.downTotal = downTotal
+        self.upTotal = upTotal
+        self.connectionsCount = connectionsCount
+        self.uptimeSeconds = uptimeSeconds
+        self.physFootprintBytes = physFootprintBytes
+        self.memoryLimitBytes = memoryLimitBytes
+        self.updatedAt = updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let conn = try c.decode(Bool.self, forKey: .connected)
+        self.connected = conn
+        self.proxyEnabled = try c.decodeIfPresent(Bool.self, forKey: .proxyEnabled) ?? conn
+        self.tailnetEnabled = try c.decodeIfPresent(Bool.self, forKey: .tailnetEnabled) ?? conn
+        self.splitTunnel = try c.decodeIfPresent(Bool.self, forKey: .splitTunnel) ?? (!self.proxyEnabled && self.tailnetEnabled)
+        self.statusText = try c.decode(String.self, forKey: .statusText)
+        self.routingMode = try c.decode(RoutingMode.self, forKey: .routingMode)
+        self.countryLabel = try c.decode(String.self, forKey: .countryLabel)
+        self.activeProxyName = try c.decode(String.self, forKey: .activeProxyName)
+        self.activeProxyDelayMs = try c.decode(Int.self, forKey: .activeProxyDelayMs)
+        self.tailscaleHostname = try c.decode(String.self, forKey: .tailscaleHostname)
+        self.tailscaleDelayMs = try c.decode(Int.self, forKey: .tailscaleDelayMs)
+        self.downSpeed = try c.decode(Int64.self, forKey: .downSpeed)
+        self.upSpeed = try c.decode(Int64.self, forKey: .upSpeed)
+        self.downTotal = try c.decode(Int64.self, forKey: .downTotal)
+        self.upTotal = try c.decode(Int64.self, forKey: .upTotal)
+        self.connectionsCount = try c.decode(Int.self, forKey: .connectionsCount)
+        self.uptimeSeconds = try c.decode(Int64.self, forKey: .uptimeSeconds)
+        self.physFootprintBytes = try c.decode(UInt64.self, forKey: .physFootprintBytes)
+        self.memoryLimitBytes = try c.decode(UInt64.self, forKey: .memoryLimitBytes)
+        self.updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+    }
+
     static let placeholder = MehoWidgetSnapshot(
         connected: true,
+        proxyEnabled: true,
+        tailnetEnabled: true,
+        splitTunnel: false,
         statusText: "Connected",
         routingMode: .rule,
         countryLabel: "CN Direct",
@@ -58,11 +143,17 @@ struct MehoWidgetSnapshot: Codable, Equatable {
         let yaml = (try? String(contentsOf: MehoPaths.configFileURL, encoding: .utf8)) ?? ""
         let parsed = MehoYAMLConfigEditor.parseNodes(from: yaml)
         let switches = MehoYAMLConfigEditor.detectSwitches(from: yaml)
+        let planes = MehoPlaneStore.load()
+        let proxyOn = connected && planes.proxyEnabled
+        let tailnetOn = connected && planes.tailnetEnabled
         let proxyName = MehoRedactor.redactText(parsed.vless.first?.name ?? "PROXY")
         let tsHost = parsed.tailscale?.hostname ?? "tailnet"
         return MehoWidgetSnapshot(
             connected: connected,
-            statusText: connected ? "Connected" : "Standby",
+            proxyEnabled: proxyOn,
+            tailnetEnabled: tailnetOn,
+            splitTunnel: !proxyOn && tailnetOn,
+            statusText: connected ? planes.connectedTitle : "Standby",
             routingMode: .rule,
             countryLabel: switches.countryMode.shortLabel,
             activeProxyName: proxyName,
@@ -113,6 +204,8 @@ enum MehoWidgetSnapshotStore {
         WidgetCenter.shared.reloadTimelines(ofKind: MehoConstants.dashboardWidgetKind)
         if #available(iOS 18.0, *) {
             ControlCenter.shared.reloadControls(ofKind: MehoConstants.vpnControlKind)
+            ControlCenter.shared.reloadControls(ofKind: MehoConstants.proxyControlKind)
+            ControlCenter.shared.reloadControls(ofKind: MehoConstants.tailnetControlKind)
             ControlCenter.shared.reloadControls(ofKind: MehoConstants.modeControlKind)
         }
     }
@@ -123,16 +216,30 @@ enum MehoWidgetSnapshotStore {
         var snap = load()
         guard let mgr = await loadTunnelManager() else {
             snap.connected = false
+            snap.proxyEnabled = false
+            snap.tailnetEnabled = false
+            snap.splitTunnel = false
             snap.statusText = "Not Configured"
             return snap
         }
+        let planes = MehoPlaneStore.load()
         let status = mgr.connection.status
         switch status {
         case .connected:
             snap.connected = true
-            snap.statusText = "Connected"
+            snap.proxyEnabled = planes.proxyEnabled
+            snap.tailnetEnabled = planes.tailnetEnabled
+            snap.splitTunnel = planes.isSplitTunnel
+            snap.statusText = planes.connectedTitle
             if let live = await queryLiveStatus(session: mgr.connection as? NETunnelProviderSession) {
                 snap.routingMode = live.routingMode
+                snap.proxyEnabled = live.proxyEnabled ?? planes.proxyEnabled
+                snap.tailnetEnabled = live.tailnetEnabled ?? planes.tailnetEnabled
+                snap.splitTunnel = live.splitTunnel ?? (!snap.proxyEnabled && snap.tailnetEnabled)
+                var livePlanes = planes
+                livePlanes.proxyEnabled = snap.proxyEnabled
+                livePlanes.tailnetEnabled = snap.tailnetEnabled
+                snap.statusText = livePlanes.connectedTitle
                 snap.downSpeed = live.downSpeed
                 snap.upSpeed = live.upSpeed
                 snap.downTotal = live.downTotal
@@ -146,12 +253,21 @@ enum MehoWidgetSnapshotStore {
             }
         case .connecting, .reasserting:
             snap.connected = true
+            snap.proxyEnabled = planes.proxyEnabled
+            snap.tailnetEnabled = planes.tailnetEnabled
+            snap.splitTunnel = planes.isSplitTunnel
             snap.statusText = "Connecting"
         case .disconnecting:
             snap.connected = false
+            snap.proxyEnabled = false
+            snap.tailnetEnabled = false
+            snap.splitTunnel = false
             snap.statusText = "Disconnecting"
         default:
             snap.connected = false
+            snap.proxyEnabled = false
+            snap.tailnetEnabled = false
+            snap.splitTunnel = false
             snap.statusText = "Standby"
             snap.downSpeed = 0
             snap.upSpeed = 0

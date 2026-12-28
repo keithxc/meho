@@ -78,19 +78,19 @@
             android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/widget_btn_power"
+                android:id="@+id/widget_btn_proxy"
                 android:layout_width="wrap_content"
                 android:layout_height="28dp"
                 android:background="@drawable/bg_widget_pill_off"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
-                android:paddingHorizontal="11dp"
-                android:text="⏻ Off"
-                android:textColor="@color/widget_ink"
-                android:textSize="11.5sp" />
+                android:paddingHorizontal="9dp"
+                android:text="○ Proxy"
+                android:textColor="@color/widget_secondary"
+                android:textSize="11sp" />
 
             <TextView
-                android:id="@+id/widget_btn_mode"
+                android:id="@+id/widget_btn_tailnet"
                 android:layout_width="wrap_content"
                 android:layout_height="28dp"
                 android:layout_marginStart="6dp"
@@ -98,8 +98,8 @@
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:paddingHorizontal="9dp"
-                android:text="Rule"
-                android:textColor="@color/widget_ink"
+                android:text="○ Tailnet"
+                android:textColor="@color/widget_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
@@ -123,6 +123,14 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_proxy_dot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="● "
+                android:textColor="@color/widget_secondary"
+                android:textSize="8sp" />
 
             <TextView
                 android:id="@+id/widget_proxy_name"
@@ -157,6 +165,14 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_ts_dot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="● "
+                android:textColor="@color/widget_secondary"
+                android:textSize="8sp" />
 
             <TextView
                 android:id="@+id/widget_ts_name"

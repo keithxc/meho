@@ -25,7 +25,12 @@ import android.widget.TextView
  * - ON: glowing translucent emerald glass circle + emerald rim + emerald power glyph.
  * - Transitioning: crisp animated spinner arc.
  */
-class MehoGlassPowerButton(context: Context, private val theme: MehoTheme) : View(context) {
+class MehoGlassPowerButton(
+    context: Context,
+    private val theme: MehoTheme,
+    private val icon: MehoIcon = MehoIcon.POWER,
+    private val label: String = "VPN"
+) : View(context) {
     private var connected = false
     private var transitioning = false
     private var spinAngle = 0f
@@ -38,10 +43,10 @@ class MehoGlassPowerButton(context: Context, private val theme: MehoTheme) : Vie
         strokeCap = Paint.Cap.ROUND
     }
     private val iconDrawable = LucideDrawable(
-        icon = MehoIcon.POWER,
-        sizePx = theme.dp(16f),
+        icon = icon,
+        sizePx = theme.dp(15.5f),
         color = theme.ink,
-        strokeWidth24 = 2.0f
+        strokeWidth24 = 1.95f
     )
 
     private val spinTicker = object : Runnable {
@@ -56,14 +61,14 @@ class MehoGlassPowerButton(context: Context, private val theme: MehoTheme) : Vie
     init {
         isClickable = true
         isFocusable = true
-        contentDescription = "Connect VPN"
+        contentDescription = "$label: Off"
     }
 
     fun setPowerState(isConnected: Boolean, isTransitioning: Boolean) {
         val changed = connected != isConnected || transitioning != isTransitioning
         connected = isConnected
         transitioning = isTransitioning
-        contentDescription = if (isConnected) "Disconnect VPN" else "Connect VPN"
+        contentDescription = "$label: ${if (isConnected) "On" else "Off"}"
         removeCallbacks(spinTicker)
         if (transitioning) post(spinTicker)
         if (changed) invalidate()

@@ -4,102 +4,6 @@ import Foundation
 /// built-in rule switches, and Country GeoIP direct rules while preserving
 /// existing custom sections (hosts, sniffer, tun, extra DNS entries).
 enum MehoYAMLConfigEditor {
-    static let appleDirectRules: [String] = [
-        "DOMAIN-SUFFIX,apple.com,DIRECT",
-        "DOMAIN-SUFFIX,icloud.com,DIRECT",
-        "DOMAIN-SUFFIX,cdn-apple.com,DIRECT",
-        "DOMAIN-SUFFIX,mzstatic.com,DIRECT",
-        "DOMAIN-SUFFIX,aaplimg.com,DIRECT",
-    ]
-
-    static let cnAppsDirectRules: [String] = [
-        "DOMAIN-SUFFIX,qq.com,DIRECT",
-        "DOMAIN-SUFFIX,weixin.qq.com,DIRECT",
-        "DOMAIN-SUFFIX,wechat.com,DIRECT",
-        "DOMAIN-SUFFIX,qpic.cn,DIRECT",
-        "DOMAIN-SUFFIX,gtimg.cn,DIRECT",
-        "DOMAIN-SUFFIX,xiaohongshu.com,DIRECT",
-        "DOMAIN-SUFFIX,xhscdn.com,DIRECT",
-        "DOMAIN-SUFFIX,taobao.com,DIRECT",
-        "DOMAIN-SUFFIX,tmall.com,DIRECT",
-        "DOMAIN-SUFFIX,alicdn.com,DIRECT",
-        "DOMAIN-SUFFIX,aliyuncs.com,DIRECT",
-        "DOMAIN-SUFFIX,alipay.com,DIRECT",
-        "DOMAIN-SUFFIX,jd.com,DIRECT",
-        "DOMAIN-SUFFIX,360buyimg.com,DIRECT",
-        "DOMAIN-SUFFIX,bilibili.com,DIRECT",
-        "DOMAIN-SUFFIX,hdslb.com,DIRECT",
-        "DOMAIN-SUFFIX,biliapi.net,DIRECT",
-        "DOMAIN-SUFFIX,douyin.com,DIRECT",
-        "DOMAIN-SUFFIX,bytedance.com,DIRECT",
-        "DOMAIN-SUFFIX,toutiao.com,DIRECT",
-        "DOMAIN-SUFFIX,baidu.com,DIRECT",
-        "DOMAIN-SUFFIX,bdstatic.com,DIRECT",
-        "DOMAIN-SUFFIX,zhihu.com,DIRECT",
-        "DOMAIN-SUFFIX,weibo.com,DIRECT",
-        "DOMAIN-SUFFIX,163.com,DIRECT",
-        "DOMAIN-SUFFIX,126.net,DIRECT",
-        "DOMAIN-SUFFIX,meituan.com,DIRECT",
-        "DOMAIN-SUFFIX,dianping.com,DIRECT",
-        "DOMAIN-SUFFIX,steamcontent.com,DIRECT",
-        "DOMAIN-SUFFIX,steamserver.net,DIRECT",
-    ]
-
-    static let overseasProxyRules: [String] = [
-        "DOMAIN-SUFFIX,google.com,PROXY",
-        "DOMAIN-SUFFIX,googleapis.com,PROXY",
-        "DOMAIN-SUFFIX,googlevideo.com,PROXY",
-        "DOMAIN-SUFFIX,googleusercontent.com,PROXY",
-        "DOMAIN-SUFFIX,gstatic.com,PROXY",
-        "DOMAIN-SUFFIX,youtube.com,PROXY",
-        "DOMAIN-SUFFIX,ytimg.com,PROXY",
-        "DOMAIN-SUFFIX,youtu.be,PROXY",
-        "DOMAIN-SUFFIX,github.com,PROXY",
-        "DOMAIN-SUFFIX,githubusercontent.com,PROXY",
-        "DOMAIN-SUFFIX,githubassets.com,PROXY",
-        "DOMAIN-SUFFIX,x.com,PROXY",
-        "DOMAIN-SUFFIX,twitter.com,PROXY",
-        "DOMAIN-SUFFIX,twimg.com,PROXY",
-        "DOMAIN-SUFFIX,t.co,PROXY",
-        "DOMAIN-SUFFIX,openai.com,PROXY",
-        "DOMAIN-SUFFIX,chatgpt.com,PROXY",
-        "DOMAIN-SUFFIX,anthropic.com,PROXY",
-        "DOMAIN-SUFFIX,claude.ai,PROXY",
-        "DOMAIN-SUFFIX,telegram.org,PROXY",
-        "DOMAIN-SUFFIX,t.me,PROXY",
-        "DOMAIN-SUFFIX,discord.com,PROXY",
-        "DOMAIN-SUFFIX,discordapp.com,PROXY",
-        "DOMAIN-SUFFIX,reddit.com,PROXY",
-        "DOMAIN-SUFFIX,redd.it,PROXY",
-        "DOMAIN-SUFFIX,wikipedia.org,PROXY",
-        "DOMAIN-SUFFIX,threads.net,PROXY",
-        "DOMAIN-SUFFIX,instagram.com,PROXY",
-        "DOMAIN-SUFFIX,bsky.app,PROXY",
-    ]
-
-    static let lanDirectRules: [String] = [
-        "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
-        "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
-        "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
-        "IP-CIDR,127.0.0.0/8,DIRECT,no-resolve",
-        "IP-CIDR,169.254.0.0/16,DIRECT,no-resolve",
-        "IP-CIDR6,::1/128,DIRECT,no-resolve",
-        "IP-CIDR6,fc00::/7,DIRECT,no-resolve",
-        "IP-CIDR6,fe80::/10,DIRECT,no-resolve",
-        "DOMAIN-SUFFIX,local,DIRECT",
-        "DOMAIN-SUFFIX,lan,DIRECT",
-    ]
-
-    static let invalidBlockRules: [String] = [
-        "DOMAIN-REGEX,^[^.]+$,REJECT",
-        "DOMAIN-SUFFIX,example,REJECT",
-        "DOMAIN-SUFFIX,invalid,REJECT",
-        "IP-CIDR,192.0.2.0/24,REJECT,no-resolve",
-        "IP-CIDR,198.51.100.0/24,REJECT,no-resolve",
-        "IP-CIDR,203.0.113.0/24,REJECT,no-resolve",
-        "IP-CIDR6,2001:db8::/32,REJECT,no-resolve",
-    ]
-
     static func parseNodes(from yaml: String) -> (vless: [EditableVLESSNode], tailscale: EditableTailscaleNode?) {
         let blocks = extractListItems(inSection: "proxies", from: yaml)
         var vlessNodes: [EditableVLESSNode] = []
@@ -164,9 +68,17 @@ enum MehoYAMLConfigEditor {
         }
         s.tailnetSplit = upperSet.contains(where: { $0.contains("100.64.0.0/10,TAILNET") || $0.contains("100.64.0.0/10,TAILSCALE") })
         s.lanDirect = upperSet.contains(where: { $0.hasPrefix("IP-CIDR,192.168.0.0/16,DIRECT") })
-        s.appleDirect = upperSet.contains("DOMAIN-SUFFIX,APPLE.COM,DIRECT") || upperSet.contains("DOMAIN-SUFFIX,ICLOUD.COM,DIRECT")
-        s.cnAppsDirect = upperSet.contains("DOMAIN-SUFFIX,TAOBAO.COM,DIRECT") || upperSet.contains("DOMAIN-SUFFIX,BILIBILI.COM,DIRECT") || upperSet.contains("DOMAIN-SUFFIX,WECHAT.COM,DIRECT")
-        s.overseasFastProxy = upperSet.contains("DOMAIN-SUFFIX,GOOGLE.COM,PROXY") || upperSet.contains("DOMAIN-SUFFIX,GITHUB.COM,PROXY")
+        s.appleDirect = upperSet.contains("GEOSITE,APPLE,DIRECT")
+            || upperSet.contains("DOMAIN-SUFFIX,APPLE.COM,DIRECT")
+            || upperSet.contains("DOMAIN-SUFFIX,ICLOUD.COM,DIRECT")
+        s.cnAppsDirect = upperSet.contains("GEOSITE,CN,DIRECT")
+            || upperSet.contains("DOMAIN-SUFFIX,WECHAT.COM,DIRECT")
+            || upperSet.contains("DOMAIN-SUFFIX,XIAOHONGSHU.COM,DIRECT")
+            || upperSet.contains("DOMAIN-SUFFIX,TAOBAO.COM,DIRECT")
+            || upperSet.contains("DOMAIN-SUFFIX,BILIBILI.COM,DIRECT")
+        s.overseasFastProxy = upperSet.contains("GEOSITE,GFW,PROXY")
+            || upperSet.contains("DOMAIN-SUFFIX,GOOGLE.COM,PROXY")
+            || upperSet.contains("DOMAIN-SUFFIX,GITHUB.COM,PROXY")
         s.blockInvalidDomains = upperSet.contains("DOMAIN-SUFFIX,INVALID,REJECT") || upperSet.contains("DOMAIN-REGEX,^[^.]+$,REJECT")
         s.antiDNSLeak = yaml.contains("#PROXY")
         return s
@@ -227,15 +139,12 @@ enum MehoYAMLConfigEditor {
 
     static func applyRuleSwitches(_ switches: BuiltinRuleSwitches, in yaml: String) -> String {
         let currentRules = extractRules(from: yaml)
-        let managed = Set(
-            (appleDirectRules + cnAppsDirectRules + overseasProxyRules + lanDirectRules + invalidBlockRules)
-                .map { $0.uppercased() }
-        )
+        let managed = MehoRulePresets.allManagedUpper
 
         let baseDomain = detectMagicDNSBaseDomain(from: yaml) ?? "example.com"
         let baseSuffixUpper = "DOMAIN-SUFFIX,\(baseDomain.uppercased()),"
 
-        // Preserve user-specific custom rules (e.g., VPS IP/domain DIRECT, Steam/WeChat custom rules, NTP).
+        // Preserve user-specific custom rules (e.g., VPS IP/domain DIRECT, Headscale host DIRECT).
         var preserved: [String] = []
         for rule in currentRules {
             let up = rule.uppercased()
@@ -269,23 +178,29 @@ enum MehoYAMLConfigEditor {
             ])
         }
         if switches.lanDirect {
-            appendUnique(lanDirectRules)
+            appendUnique(MehoRulePresets.lanDirectRules)
         }
         if switches.blockInvalidDomains {
-            appendUnique(invalidBlockRules)
+            appendUnique(MehoRulePresets.invalidBlockRules)
         }
 
         // Keep VPS/user-specific rules ahead of broad domain/GeoIP matchers.
         appendUnique(preserved)
 
-        if switches.appleDirect {
-            appendUnique(appleDirectRules)
+        if switches.lanDirect {
+            appendUnique(MehoRulePresets.ntpDirectRules)
         }
         if switches.cnAppsDirect {
-            appendUnique(cnAppsDirectRules)
+            appendUnique(MehoRulePresets.cnAppsDirectRules)
+        }
+        if switches.appleDirect {
+            appendUnique(MehoRulePresets.appleDirectRules)
         }
         if switches.overseasFastProxy {
-            appendUnique(overseasProxyRules)
+            appendUnique(MehoRulePresets.overseasProxyRules)
+            if switches.countryMode == .cn {
+                appendUnique(MehoRulePresets.cnNonCNGeoProxyRules)
+            }
         }
         if let tld = switches.countryMode.tldSuffix {
             appendUnique([
@@ -297,6 +212,7 @@ enum MehoYAMLConfigEditor {
 
         var updated = replaceSection("rules", with: renderRulesSection(next), in: yaml)
         updated = updateAntiDNSLeak(enabled: switches.antiDNSLeak, in: updated)
+        updated = updateCountryDNSPolicy(countryMode: switches.countryMode, in: updated)
         return updated
     }
 
@@ -468,6 +384,61 @@ enum MehoYAMLConfigEditor {
             result = result.replacingOccurrences(of: "https://8.8.8.8/dns-query#PROXY", with: "https://8.8.8.8/dns-query")
         }
         return result
+    }
+
+    private static func updateCountryDNSPolicy(countryMode: CountryDirectMode, in yaml: String) -> String {
+        var lines = yaml.components(separatedBy: "\n")
+        guard let policyIdx = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "nameserver-policy:" }) else {
+            return yaml
+        }
+        let policyIndent = lines[policyIdx].prefix(while: { $0 == " " }).count
+        var endIdx = policyIdx + 1
+        while endIdx < lines.count {
+            let line = lines[endIdx]
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty {
+                break
+            }
+            let indent = line.prefix(while: { $0 == " " }).count
+            if indent <= policyIndent && !trimmed.hasPrefix("#") {
+                break
+            }
+            endIdx += 1
+        }
+
+        var kept: [String] = []
+        var skippingBlock = false
+        var skippedIndent = 0
+        for i in (policyIdx + 1)..<endIdx {
+            let line = lines[i]
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let indent = line.prefix(while: { $0 == " " }).count
+            if skippingBlock {
+                if indent > skippedIndent || trimmed.hasPrefix("- ") {
+                    continue
+                }
+                skippingBlock = false
+            }
+            let low = trimmed.lowercased()
+            if low.hasPrefix("\"geosite:cn") || low.hasPrefix("'geosite:cn") || low.hasPrefix("geosite:cn")
+                || low.hasPrefix("\"+.cn\":") || low.hasPrefix("'+.cn':") || low.hasPrefix("+.cn:") {
+                skippingBlock = true
+                skippedIndent = indent
+                continue
+            }
+            kept.append(line)
+        }
+
+        if countryMode == .cn {
+            let entryIndent = String(repeating: " ", count: policyIndent + 2)
+            let itemIndent = String(repeating: " ", count: policyIndent + 4)
+            kept.append("\(entryIndent)\"geosite:cn,private\":")
+            kept.append("\(itemIndent)- https://dns.alidns.com/dns-query")
+            kept.append("\(itemIndent)- https://doh.pub/dns-query")
+        }
+
+        lines.replaceSubrange((policyIdx + 1)..<endIdx, with: kept)
+        return lines.joined(separator: "\n")
     }
 
     private static func detectMagicDNSBaseDomain(from yaml: String) -> String? {

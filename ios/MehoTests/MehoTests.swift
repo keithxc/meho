@@ -52,12 +52,39 @@ final class MehoTests: XCTestCase {
         XCTAssertTrue(switched.contains("GEOIP,jp,DIRECT"))
         XCTAssertTrue(switched.contains("DOMAIN-SUFFIX,jp,DIRECT"))
         XCTAssertFalse(switched.contains("GEOIP,cn,DIRECT"))
-        XCTAssertTrue(switched.contains("DOMAIN-SUFFIX,apple.com,DIRECT"))
+        XCTAssertFalse(switched.contains("GEOSITE,geolocation-!cn,PROXY"))
+        XCTAssertTrue(switched.contains("GEOSITE,apple,DIRECT"))
+        XCTAssertTrue(switched.contains("DOMAIN-SUFFIX,tv.apple.com,PROXY"))
+        XCTAssertTrue(switched.contains("IP-CIDR,17.0.0.0/8,DIRECT,no-resolve"))
+        XCTAssertTrue(switched.contains("AND,((NETWORK,UDP),(DST-PORT,123)),DIRECT"))
 
         let detected = MehoYAMLConfigEditor.detectSwitches(from: switched)
         XCTAssertEqual(detected.countryMode, .jp)
         XCTAssertTrue(detected.appleDirect)
         XCTAssertFalse(detected.cnAppsDirect)
+
+        // Verify mynix-aligned CN rules: exact WeChat/XHS, GEOSITE,cn, GEOSITE,geolocation-!cn before GEOIP,cn, no blanket qq.com.
+        var cnSwitches = BuiltinRuleSwitches()
+        cnSwitches.countryMode = .cn
+        cnSwitches.cnAppsDirect = true
+        cnSwitches.appleDirect = true
+        cnSwitches.overseasFastProxy = true
+        let cnYAML = MehoYAMLConfigEditor.applyRuleSwitches(cnSwitches, in: switched)
+        XCTAssertTrue(cnYAML.contains("DOMAIN-SUFFIX,weixin.qq.com,DIRECT"))
+        XCTAssertTrue(cnYAML.contains("DOMAIN-SUFFIX,xhslink.com,DIRECT"))
+        XCTAssertTrue(cnYAML.contains("GEOSITE,steam@cn,DIRECT"))
+        XCTAssertTrue(cnYAML.contains("GEOSITE,cn,DIRECT"))
+        XCTAssertTrue(cnYAML.contains("GEOSITE,gfw,PROXY"))
+        XCTAssertTrue(cnYAML.contains("GEOSITE,geolocation-!cn,PROXY"))
+        XCTAssertTrue(cnYAML.contains("\"geosite:cn,private\":"))
+        XCTAssertFalse(cnYAML.contains("DOMAIN-SUFFIX,qq.com,DIRECT"))
+        let nonCNIdx = cnYAML.range(of: "GEOSITE,geolocation-!cn,PROXY")?.lowerBound
+        let geoIPIdx = cnYAML.range(of: "GEOIP,cn,DIRECT")?.lowerBound
+        XCTAssertNotNil(nonCNIdx)
+        XCTAssertNotNil(geoIPIdx)
+        if let a = nonCNIdx, let b = geoIPIdx {
+            XCTAssertLessThan(a, b)
+        }
     }
 
     func testIPCRequestEncoding() throws {
@@ -259,5 +286,19 @@ final class MehoTests: XCTestCase {
         XCTAssertEqual(decoded.tailscaleHostname, snap.tailscaleHostname)
         XCTAssertEqual(decoded.routingMode, .rule)
         XCTAssertEqual(decoded.connected, true)
+        XCTAssertEqual(decoded.proxyEnabled, true)
+        XCTAssertEqual(decoded.tailnetEnabled, true)
+        XCTAssertEqual(decoded.splitTunnel, false)
+        XCTAssertEqual(decoded.planeSummary, "Proxy · Tailnet")
+
+        var planes = MehoPlaneState()
+        planes.setPlanes(proxy: false, tailnet: true)
+        XCTAssertTrue(planes.isSplitTunnel)
+        XCTAssertEqual(planes.connectedTitle, "Tailnet Only")
+        planes.setPlanes(proxy: false, tailnet: false)
+        XCTAssertFalse(planes.isAnyEnabled)
+        planes.restoreLastActive()
+        XCTAssertFalse(planes.proxyEnabled)
+        XCTAssertTrue(planes.tailnetEnabled)
     }
 }

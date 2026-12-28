@@ -35,6 +35,10 @@ struct TunSettingsResponse: Codable {
     let dnsServer: String?
     let mtu: Int?
     let tailscaleProxies: [String]?
+    let proxyEnabled: Bool?
+    let tailnetEnabled: Bool?
+    let splitTunnel: Bool?
+    let tailnetDomains: [String]?
 }
 
 struct TunnelStatus: Codable, Equatable {
@@ -54,6 +58,9 @@ struct TunnelStatus: Codable, Equatable {
     let tailscaleProxies: [String]?
     let tailscaleAuthUrl: String?
     let tailscaleNote: String?
+    let proxyEnabled: Bool?
+    let tailnetEnabled: Bool?
+    let splitTunnel: Bool?
     let lastError: String?
 
     var routingMode: RoutingMode {
@@ -77,6 +84,9 @@ struct TunnelStatus: Codable, Equatable {
         tailscaleProxies: [],
         tailscaleAuthUrl: nil,
         tailscaleNote: nil,
+        proxyEnabled: false,
+        tailnetEnabled: false,
+        splitTunnel: false,
         lastError: nil
     )
 }

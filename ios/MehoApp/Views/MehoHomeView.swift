@@ -234,7 +234,23 @@ struct MehoHomeView: View {
                     .accessibilityLabel("Auto Reconnect")
                     .accessibilityValue(controller.onDemandEnabled ? "On" : "Off")
 
-                    powerGlassButton
+                    planeGlassSwitch(
+                        label: "Proxy",
+                        icon: .globe,
+                        isOn: controller.isProxyActive,
+                        isLoading: controller.isTransitioning && controller.planeState.proxyEnabled
+                    ) {
+                        Task { await controller.toggleProxyPlane() }
+                    }
+
+                    planeGlassSwitch(
+                        label: "Tailnet",
+                        icon: .network,
+                        isOn: controller.isTailnetActive,
+                        isLoading: controller.isTransitioning && controller.planeState.tailnetEnabled
+                    ) {
+                        Task { await controller.toggleTailnetPlane() }
+                    }
                 }
             }
 
@@ -308,62 +324,76 @@ struct MehoHomeView: View {
     }
 
     @ViewBuilder
-    private var powerGlassButton: some View {
-        let iconColor: Color = controller.isConnected ? MehoTheme.accent : MehoTheme.ink
+    private func planeGlassSwitch(
+        label: String,
+        icon: MehoIcon,
+        isOn: Bool,
+        isLoading: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        let iconColor: Color = isOn ? MehoTheme.accent : MehoTheme.ink
         let glyph = Group {
-            if controller.isTransitioning {
+            if isLoading {
                 ProgressView()
-                    .scaleEffect(0.72)
+                    .scaleEffect(0.70)
                     .tint(iconColor)
             } else {
-                LucideIconView(icon: .power, size: 16, strokeWidth: 2.0)
+                LucideIconView(icon: icon, size: 15.5, strokeWidth: 1.95)
                     .foregroundStyle(iconColor)
             }
         }
         .frame(width: 36, height: 36)
         .contentShape(Circle())
 
-        if #available(iOS 26.0, *) {
-            Button {
-                Task { await controller.toggleConnection() }
-            } label: {
-                glyph
-            }
-            .buttonStyle(.plain)
-            .glassEffect(
-                controller.isConnected
-                    ? .clear.tint(MehoTheme.accent.opacity(0.34)).interactive()
-                    : .clear.interactive(),
-                in: .circle
-            )
-            .accessibilityLabel(controller.isConnected ? "Disconnect VPN" : "Connect VPN")
-        } else {
-            Button {
-                Task { await controller.toggleConnection() }
-            } label: {
-                glyph
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(
-                        Circle()
-                            .strokeBorder(
-                                controller.isConnected ? MehoTheme.accent.opacity(0.45) : MehoTheme.separator,
-                                lineWidth: 0.75
-                            )
+        VStack(spacing: 2) {
+            if #available(iOS 26.0, *) {
+                Button(action: action) { glyph }
+                    .buttonStyle(.plain)
+                    .glassEffect(
+                        isOn
+                            ? .clear.tint(MehoTheme.accent.opacity(0.34)).interactive()
+                            : .clear.interactive(),
+                        in: .circle
                     )
+                    .accessibilityLabel("\(label): \(isOn ? "On" : "Off")")
+            } else {
+                Button(action: action) {
+                    glyph
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    isOn ? MehoTheme.accent.opacity(0.45) : MehoTheme.separator,
+                                    lineWidth: 0.75
+                                )
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(label): \(isOn ? "On" : "Off")")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(controller.isConnected ? "Disconnect VPN" : "Connect VPN")
+            Text(label)
+                .font(.system(size: 9.5, weight: .medium))
+                .foregroundStyle(isOn ? MehoTheme.accent : MehoTheme.secondary)
+                .lineLimit(1)
         }
     }
 
     private var heroStatusMeta: some View {
         HStack(spacing: 7) {
-            HStack(spacing: 3) {
-                LucideIconView(icon: .globe, size: 10.5, strokeWidth: 1.8)
-                Text(metrics.isCompactWidth
-                     ? controller.ruleSwitches.countryMode.rawValue.uppercased()
-                     : controller.ruleSwitches.countryMode.shortLabel)
-                    .lineLimit(1)
+            if controller.isSplitTunnelActive {
+                HStack(spacing: 3) {
+                    LucideIconView(icon: .network, size: 10.5, strokeWidth: 1.8)
+                    Text("Split Tunnel")
+                        .lineLimit(1)
+                }
+            } else {
+                HStack(spacing: 3) {
+                    LucideIconView(icon: .globe, size: 10.5, strokeWidth: 1.8)
+                    Text(metrics.isCompactWidth
+                         ? controller.ruleSwitches.countryMode.rawValue.uppercased()
+                         : controller.ruleSwitches.countryMode.shortLabel)
+                        .lineLimit(1)
+                }
             }
             if controller.isConnected {
                 HStack(spacing: 3) {
@@ -379,7 +409,7 @@ struct MehoHomeView: View {
                         .lineLimit(1)
                 }
             } else {
-                Text("VLESS + Tailnet")
+                Text("Proxy · Tailnet")
                     .lineLimit(1)
             }
         }
@@ -415,7 +445,9 @@ struct MehoHomeView: View {
 
     private var modePicker: some View {
         let mode = controller.tunnelStatus.routingMode
-        let modeIcon: MehoIcon = mode == .rule ? .slidersHorizontal : (mode == .global ? .globe : .zap)
+        let proxyOn = controller.isProxyActive
+        let isSplit = controller.isSplitTunnelActive
+        let modeIcon: MehoIcon = isSplit ? .network : (mode == .rule ? .slidersHorizontal : (mode == .global ? .globe : .zap))
         let options = RoutingMode.allCases.map { item in
             MehoPopoverOption(
                 value: item,
@@ -425,17 +457,18 @@ struct MehoHomeView: View {
             )
         }
         return MehoAnchoredPicker(
-            title: "Routing Mode",
+            title: "Proxy Routing Mode",
             options: options,
             selection: mode,
             onSelect: { picked in Task { await controller.setMode(picked) } }
         ) {
             HStack(spacing: 4) {
                 LucideIconView(icon: modeIcon, size: 14, strokeWidth: 1.85)
-                    .foregroundStyle(controller.isConnected ? MehoTheme.ink : MehoTheme.secondary)
+                    .foregroundStyle(proxyOn ? MehoTheme.ink : MehoTheme.secondary)
                 if !metrics.isUltraCompact {
-                    Text(mode.title)
+                    Text(isSplit ? "Split" : mode.title)
                         .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(proxyOn ? MehoTheme.ink : MehoTheme.secondary)
                         .fixedSize()
                 }
                 LucideIconView(icon: .chevronDown, size: 11.5)
@@ -443,10 +476,11 @@ struct MehoHomeView: View {
             }
             .frame(minHeight: 34)
             .padding(.horizontal, 4)
+            .opacity(proxyOn ? 1.0 : 0.55)
             .contentShape(Rectangle())
         }
-        .disabled(!controller.isConnected)
-        .accessibilityLabel("Routing Mode: \(mode.title)")
+        .disabled(!proxyOn)
+        .accessibilityLabel(isSplit ? "Routing Mode: Split Tunnel" : "Routing Mode: \(mode.title)")
     }
 
     private var statusColor: Color {

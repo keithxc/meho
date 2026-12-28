@@ -26,10 +26,12 @@ struct NodesSectionView: View {
             // VLESS section
             MehoSectionHeader(
                 "VLESS · PROXY",
-                subtitle: proxyGroup.map { group in
-                    let active = privacy.text(group.now ?? "-")
-                    return metrics.isCompactWidth ? active : "\(group.type) · \(active)"
-                }
+                subtitle: controller.isSplitTunnelActive
+                    ? "Bypassed (Split Tunnel)"
+                    : proxyGroup.map { group in
+                        let active = privacy.text(group.now ?? "-")
+                        return metrics.isCompactWidth ? active : "\(group.type) · \(active)"
+                    }
             ) {
                 HStack(spacing: 2) {
                     Button {
@@ -40,12 +42,12 @@ struct NodesSectionView: View {
                         }
                     } label: {
                         LucideIconView(icon: .gauge, size: 14)
-                            .foregroundStyle(controller.isConnected ? MehoTheme.secondary : MehoTheme.secondary.opacity(0.35))
+                            .foregroundStyle(controller.isProxyActive ? MehoTheme.secondary : MehoTheme.secondary.opacity(0.35))
                             .frame(width: 26, height: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(!controller.isConnected)
+                    .disabled(!controller.isProxyActive)
                     .accessibilityLabel("Ping All VLESS Nodes")
 
                     Button(action: onAddVLESS) {
@@ -97,12 +99,12 @@ struct NodesSectionView: View {
                             Task { await controller.testDelay(proxy: ts.name) }
                         } label: {
                             LucideIconView(icon: .gauge, size: 14)
-                                .foregroundStyle(controller.isConnected ? MehoTheme.secondary : MehoTheme.secondary.opacity(0.35))
+                                .foregroundStyle(controller.isTailnetActive ? MehoTheme.secondary : MehoTheme.secondary.opacity(0.35))
                                 .frame(width: 26, height: 24)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .disabled(!controller.isConnected)
+                        .disabled(!controller.isTailnetActive)
                         .accessibilityLabel("Ping Tailscale")
                     }
                     Button(action: onEditTailscale) {
@@ -124,14 +126,14 @@ struct NodesSectionView: View {
 
     private func vlessRow(_ node: EditableVLESSNode) -> some View {
         let live = liveNodeMap[node.name]
-        let isSelected = proxyGroup?.now == node.name
+        let isSelected = controller.isProxyActive && proxyGroup?.now == node.name
         let testing = controller.testingProxies.contains(node.name)
 
         return HStack(spacing: 8) {
             Button {
-                if controller.isConnected, let pg = proxyGroup, pg.selectable {
+                if controller.isProxyActive, let pg = proxyGroup, pg.selectable {
                     Task { await controller.selectProxy(group: pg.name, proxy: node.name) }
-                } else if controller.isConnected {
+                } else if controller.isProxyActive {
                     Task { await controller.testDelay(proxy: node.name) }
                 }
             } label: {
@@ -183,7 +185,7 @@ struct NodesSectionView: View {
             if let ts {
                 HStack(spacing: 8) {
                     Circle()
-                        .fill(controller.isConnected ? MehoTheme.accent : MehoTheme.ink.opacity(0.18))
+                        .fill(controller.isTailnetActive ? MehoTheme.accent : MehoTheme.ink.opacity(0.18))
                         .frame(width: 6, height: 6)
 
                     VStack(alignment: .leading, spacing: 0.5) {
@@ -192,7 +194,7 @@ struct NodesSectionView: View {
                             .foregroundStyle(MehoTheme.ink)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        Text(privacy.text(controller.tailscaleNote ?? (controller.isConnected ? "Connected inside single tunnel" : "Embedded tsnet ready")))
+                        Text(privacy.text(tailscaleSubtitle))
                             .font(.system(size: 11))
                             .foregroundStyle(MehoTheme.secondary)
                             .lineLimit(1)
@@ -200,11 +202,11 @@ struct NodesSectionView: View {
 
                     Spacer(minLength: 4)
 
-                    if let members = tailnetGroup?.all, members.count > 1 {
+                    if controller.isTailnetActive, let members = tailnetGroup?.all, members.count > 1 {
                         tailnetRoutePicker(members: members, active: activeMember)
                     }
 
-                    delayLabel(delay: live?.delay ?? 0, testing: testing)
+                    delayLabel(delay: controller.isTailnetActive ? (live?.delay ?? 0) : 0, testing: testing)
                 }
                 .padding(.vertical, 5)
             } else {
@@ -253,8 +255,21 @@ struct NodesSectionView: View {
             .padding(.horizontal, 4)
             .contentShape(Rectangle())
         }
-        .disabled(!controller.isConnected)
+        .disabled(!controller.isTailnetActive)
         .accessibilityLabel("Tailnet Route: \(active)")
+    }
+
+    private var tailscaleSubtitle: String {
+        if controller.isConnected && !controller.isTailnetActive {
+            return "Paused (Proxy Only · tsnet off)"
+        }
+        if let note = controller.tailscaleNote, controller.isTailnetActive {
+            return note
+        }
+        if controller.isSplitTunnelActive {
+            return "Split Tunnel (public traffic direct)"
+        }
+        return controller.isTailnetActive ? "Connected inside single tunnel" : "Embedded tsnet ready"
     }
 
     @ViewBuilder

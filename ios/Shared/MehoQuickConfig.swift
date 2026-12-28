@@ -146,7 +146,7 @@ enum MehoQuickConfig {
             lines.append("    \"+.ts.net\": \"tailscale://TAILSCALE\"")
         }
         lines += [
-            "    \"+.cn\":",
+            "    \"geosite:cn,private\":",
             "      - https://dns.alidns.com/dns-query",
             "      - https://doh.pub/dns-query",
             "",
@@ -282,6 +282,9 @@ enum MehoQuickConfig {
           nameserver-policy:
             "+.example.com": "tailscale://TAILSCALE"
             "+.ts.net": "tailscale://TAILSCALE"
+            "geosite:cn,private":
+              - https://dns.alidns.com/dns-query
+              - https://doh.pub/dns-query
 
         tun:
           enable: true

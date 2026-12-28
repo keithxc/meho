@@ -124,18 +124,27 @@ private struct MehoDashboardEntryView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(snap.statusText)
-                        .font(.system(size: 16, weight: .light))
+                        .font(.system(size: 15.5, weight: .light))
                         .foregroundStyle(MehoTheme.ink)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Spacer(minLength: 4)
-                    Text(snap.routingMode.title)
+                    Text(snap.splitTunnel ? "Split" : (snap.proxyEnabled ? snap.routingMode.title : "Off"))
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(snap.connected ? MehoTheme.accent : MehoTheme.secondary)
                 }
 
                 VStack(spacing: 3) {
-                    compactNodeRow(label: snap.activeProxyName, delay: snap.activeProxyDelayMs)
-                    compactNodeRow(label: snap.tailscaleHostname, delay: snap.tailscaleDelayMs)
+                    compactNodeRow(
+                        label: snap.activeProxyName,
+                        delay: snap.activeProxyDelayMs,
+                        active: snap.proxyEnabled
+                    )
+                    compactNodeRow(
+                        label: snap.tailscaleHostname,
+                        delay: snap.tailscaleDelayMs,
+                        active: snap.tailnetEnabled
+                    )
                 }
             }
             .padding(.vertical, 8)
@@ -145,7 +154,7 @@ private struct MehoDashboardEntryView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(snap.connected ? "↓ \(MehoFormat.speed(snap.downSpeed))" : "VLESS + Tailnet")
+                    Text(snap.connected ? "↓ \(MehoFormat.speed(snap.downSpeed))" : "Proxy · Tailnet")
                         .font(.system(size: 10.5, design: .monospaced))
                         .foregroundStyle(MehoTheme.secondary)
                         .lineLimit(1)
@@ -184,20 +193,23 @@ private struct MehoDashboardEntryView: View {
                 Spacer(minLength: 6)
 
                 Text(snap.statusText)
-                    .font(.system(size: 20, weight: .light))
+                    .font(.system(size: 19, weight: .light))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.78)
 
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     if snap.connected {
-                        LucideIconView(icon: .clock, size: 10.5, strokeWidth: 1.8)
+                        if snap.splitTunnel {
+                            LucideIconView(icon: .network, size: 10.5, strokeWidth: 1.8)
+                            Text("Split")
+                        } else {
+                            Text(snap.routingMode.title)
+                        }
+                        Text("·")
                         Text(MehoFormat.uptime(snap.uptimeSeconds))
                             .monospacedDigit()
-                        LucideIconView(icon: .arrowUpDown, size: 10.5, strokeWidth: 1.8)
-                        Text("\(snap.connectionsCount)")
-                            .monospacedDigit()
                     } else {
-                        Text("VLESS + Tailnet")
+                        Text("Proxy · Tailnet")
                     }
                 }
                 .font(.system(size: 11))
@@ -207,38 +219,14 @@ private struct MehoDashboardEntryView: View {
 
                 Spacer(minLength: 8)
 
-                HStack(spacing: 8) {
-                    Button(intent: ToggleMehoVPNIntent()) {
-                        HStack(spacing: 5) {
-                            LucideIconView(icon: .power, size: 12.5, strokeWidth: 2.0)
-                            Text(snap.connected ? "On" : "Off")
-                                .font(.system(size: 12, weight: .medium))
-                        }
-                        .padding(.horizontal, 11)
-                        .frame(height: 30)
-                        .background(
-                            Capsule()
-                                .fill(snap.connected ? MehoTheme.accent.opacity(0.18) : MehoTheme.subtleFill)
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(snap.connected ? MehoTheme.accent.opacity(0.55) : MehoTheme.separator, lineWidth: 1)
-                        )
-                        .foregroundStyle(snap.connected ? MehoTheme.accent : MehoTheme.ink)
+                HStack(spacing: 6) {
+                    Button(intent: ToggleMehoProxyIntent()) {
+                        planePill(label: "Proxy", icon: .globe, active: snap.proxyEnabled)
                     }
                     .buttonStyle(.plain)
 
-                    Button(intent: CycleMehoModeIntent()) {
-                        HStack(spacing: 4) {
-                            LucideIconView(icon: modeIcon, size: 12, strokeWidth: 1.85)
-                            Text(snap.routingMode.title)
-                                .font(.system(size: 11.5, weight: .medium))
-                        }
-                        .padding(.horizontal, 9)
-                        .frame(height: 30)
-                        .background(Capsule().fill(MehoTheme.subtleFill))
-                        .overlay(Capsule().strokeBorder(MehoTheme.separator, lineWidth: 0.75))
-                        .foregroundStyle(MehoTheme.ink)
+                    Button(intent: ToggleMehoTailnetIntent()) {
+                        planePill(label: "Tailnet", icon: .network, active: snap.tailnetEnabled)
                     }
                     .buttonStyle(.plain)
                 }
@@ -252,9 +240,9 @@ private struct MehoDashboardEntryView: View {
 
             // Right telemetry & nodes gauge column
             VStack(alignment: .leading, spacing: 0) {
-                mediumNodeRow(tag: "PROXY", name: snap.activeProxyName, delay: snap.activeProxyDelayMs)
+                mediumNodeRow(tag: "PROXY", name: snap.activeProxyName, delay: snap.activeProxyDelayMs, active: snap.proxyEnabled)
                 MehoHairline().padding(.vertical, 6)
-                mediumNodeRow(tag: "TAILNET", name: snap.tailscaleHostname, delay: snap.tailscaleDelayMs)
+                mediumNodeRow(tag: "TAILNET", name: snap.tailscaleHostname, delay: snap.tailscaleDelayMs, active: snap.tailnetEnabled)
                 MehoHairline().padding(.vertical, 6)
 
                 HStack(spacing: 10) {
@@ -301,10 +289,16 @@ private struct MehoDashboardEntryView: View {
     // MARK: - Lock Screen Accessories
 
     private var circularLockWidget: some View {
-        Gauge(value: snap.connected ? max(snap.memoryRatio, 0.05) : 0, in: 0...1) {
+        let code: String = {
+            guard snap.connected else { return "OFF" }
+            if snap.proxyEnabled && snap.tailnetEnabled { return "P+T" }
+            if snap.tailnetEnabled { return "TS" }
+            return "PX"
+        }()
+        return Gauge(value: snap.connected ? max(snap.memoryRatio, 0.05) : 0, in: 0...1) {
             Image(systemName: snap.connected ? "network" : "power")
         } currentValueLabel: {
-            Text(snap.connected ? "\(Int(round(Double(snap.physFootprintBytes) / (1024 * 1024))))M" : "OFF")
+            Text(code)
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
         }
         .gaugeStyle(.accessoryCircular)
@@ -312,19 +306,21 @@ private struct MehoDashboardEntryView: View {
     }
 
     private var rectangularLockWidget: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let pDot = snap.proxyEnabled ? "●" : "○"
+        let tDot = snap.tailnetEnabled ? "●" : "○"
+        return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 Image(systemName: snap.connected ? "network" : "power")
                     .font(.system(size: 11, weight: .semibold))
-                Text("Meho · \(snap.statusText)")
+                Text("Meho · \(snap.planeSummary)")
                     .font(.system(size: 12.5, weight: .semibold))
                     .lineLimit(1)
             }
-            Text("\(snap.activeProxyName) \(delayShort(snap.activeProxyDelayMs)) · \(snap.tailscaleHostname)")
+            Text("P\(pDot) \(snap.activeProxyName) · T\(tDot) \(snap.tailscaleHostname)")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            Text("\(MehoFormat.megabytes(snap.physFootprintBytes)) / 50 MB · \(snap.routingMode.title)")
+            Text("\(MehoFormat.megabytes(snap.physFootprintBytes)) / 50 MB · \(snap.splitTunnel ? "Split" : snap.routingMode.title)")
                 .font(.system(size: 10.5, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -334,38 +330,64 @@ private struct MehoDashboardEntryView: View {
 
     // MARK: - Helpers
 
-    private func compactNodeRow(label: String, delay: Int) -> some View {
+    private func planePill(label: String, icon: MehoIcon, active: Bool) -> some View {
         HStack(spacing: 4) {
+            LucideIconView(icon: icon, size: 11.5, strokeWidth: 1.9)
+            Text(label)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 29)
+        .background(
+            Capsule()
+                .fill(active ? MehoTheme.accent.opacity(0.18) : MehoTheme.subtleFill)
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(active ? MehoTheme.accent.opacity(0.55) : MehoTheme.separator, lineWidth: 0.9)
+        )
+        .foregroundStyle(active ? MehoTheme.accent : MehoTheme.secondary)
+    }
+
+    private func compactNodeRow(label: String, delay: Int, active: Bool) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(active ? MehoTheme.accent : MehoTheme.ink.opacity(0.20))
+                .frame(width: 4.5, height: 4.5)
             Text(label)
                 .font(.system(size: 11.5, design: .monospaced))
-                .foregroundStyle(MehoTheme.secondary)
+                .foregroundStyle(active ? MehoTheme.ink : MehoTheme.secondary.opacity(0.7))
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 4)
-            Text(delayShort(delay))
-                .font(.system(size: 11, design: .monospaced))
+            Text(active ? delayShort(delay) : (snap.connected ? "Off" : "—"))
+                .font(.system(size: 10.5, design: .monospaced))
                 .monospacedDigit()
-                .foregroundStyle(snap.connected && delay > 0 ? MehoTheme.delayColor(delay) : MehoTheme.secondary.opacity(0.6))
+                .foregroundStyle(active && delay > 0 ? MehoTheme.delayColor(delay) : MehoTheme.secondary.opacity(0.6))
         }
     }
 
-    private func mediumNodeRow(tag: String, name: String, delay: Int) -> some View {
-        HStack(spacing: 6) {
+    private func mediumNodeRow(tag: String, name: String, delay: Int, active: Bool) -> some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(active ? MehoTheme.accent : MehoTheme.ink.opacity(0.20))
+                .frame(width: 5, height: 5)
             Text(tag)
                 .font(.system(size: 9.5, weight: .semibold))
                 .tracking(0.3)
-                .foregroundStyle(MehoTheme.secondary)
-                .frame(width: 46, alignment: .leading)
+                .foregroundStyle(active ? MehoTheme.ink : MehoTheme.secondary)
+                .frame(width: 43, alignment: .leading)
             Text(name)
                 .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(MehoTheme.ink)
+                .foregroundStyle(active ? MehoTheme.ink : MehoTheme.secondary.opacity(0.75))
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 4)
-            Text(delayShort(delay))
-                .font(.system(size: 11.5, design: .monospaced))
+            Text(active ? delayShort(delay) : (snap.connected ? "Off" : "—"))
+                .font(.system(size: 11, design: .monospaced))
                 .monospacedDigit()
-                .foregroundStyle(snap.connected && delay > 0 ? MehoTheme.delayColor(delay) : MehoTheme.secondary.opacity(0.6))
+                .foregroundStyle(active && delay > 0 ? MehoTheme.delayColor(delay) : MehoTheme.secondary.opacity(0.6))
         }
     }
 

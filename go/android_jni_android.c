@@ -135,6 +135,23 @@ Java_com_keithxc_meho_core_MehoCoreBridge_nativeExtractTunSettings(
 }
 
 JNIEXPORT jstring JNICALL
+Java_com_keithxc_meho_core_MehoCoreBridge_nativeExtractTunSettingsEx(
+    JNIEnv *env,
+    jobject thiz,
+    jstring yamlText,
+    jboolean proxyEnabled,
+    jboolean tailnetEnabled
+) {
+    (void)thiz;
+    const char *yaml = yamlText ? (*env)->GetStringUTFChars(env, yamlText, NULL) : "";
+    char *res = meho_extract_tun_settings_ex((char *)yaml, proxyEnabled ? 1 : 0, tailnetEnabled ? 1 : 0);
+    if (yamlText && yaml) {
+        (*env)->ReleaseStringUTFChars(env, yamlText, yaml);
+    }
+    return cstring_to_jstring_and_free(env, res);
+}
+
+JNIEXPORT jstring JNICALL
 Java_com_keithxc_meho_core_MehoCoreBridge_nativeStart(
     JNIEnv *env,
     jobject thiz,
@@ -158,6 +175,39 @@ Java_com_keithxc_meho_core_MehoCoreBridge_nativeStart(
 }
 
 JNIEXPORT jstring JNICALL
+Java_com_keithxc_meho_core_MehoCoreBridge_nativeStartEx(
+    JNIEnv *env,
+    jobject thiz,
+    jstring homeDir,
+    jstring yamlText,
+    jint tunFd,
+    jint mtu,
+    jlong memLimitBytes,
+    jboolean proxyEnabled,
+    jboolean tailnetEnabled
+) {
+    (void)thiz;
+    const char *home = homeDir ? (*env)->GetStringUTFChars(env, homeDir, NULL) : "";
+    const char *yaml = yamlText ? (*env)->GetStringUTFChars(env, yamlText, NULL) : "";
+    char *res = meho_start_ex(
+        (char *)home,
+        (char *)yaml,
+        (int32_t)tunFd,
+        (int32_t)mtu,
+        (int64_t)memLimitBytes,
+        proxyEnabled ? 1 : 0,
+        tailnetEnabled ? 1 : 0
+    );
+    if (homeDir && home) {
+        (*env)->ReleaseStringUTFChars(env, homeDir, home);
+    }
+    if (yamlText && yaml) {
+        (*env)->ReleaseStringUTFChars(env, yamlText, yaml);
+    }
+    return cstring_to_jstring_and_free(env, res);
+}
+
+JNIEXPORT jstring JNICALL
 Java_com_keithxc_meho_core_MehoCoreBridge_nativeReload(
     JNIEnv *env,
     jobject thiz,
@@ -166,6 +216,23 @@ Java_com_keithxc_meho_core_MehoCoreBridge_nativeReload(
     (void)thiz;
     const char *yaml = yamlText ? (*env)->GetStringUTFChars(env, yamlText, NULL) : "";
     char *res = meho_reload((char *)yaml);
+    if (yamlText && yaml) {
+        (*env)->ReleaseStringUTFChars(env, yamlText, yaml);
+    }
+    return cstring_to_jstring_and_free(env, res);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_keithxc_meho_core_MehoCoreBridge_nativeReloadEx(
+    JNIEnv *env,
+    jobject thiz,
+    jstring yamlText,
+    jboolean proxyEnabled,
+    jboolean tailnetEnabled
+) {
+    (void)thiz;
+    const char *yaml = yamlText ? (*env)->GetStringUTFChars(env, yamlText, NULL) : "";
+    char *res = meho_reload_ex((char *)yaml, proxyEnabled ? 1 : 0, tailnetEnabled ? 1 : 0);
     if (yamlText && yaml) {
         (*env)->ReleaseStringUTFChars(env, yamlText, yaml);
     }

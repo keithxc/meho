@@ -43,6 +43,8 @@ class MehoNodesRulesSection(
 
         val key = buildString {
             append(controller.isConnected).append('|')
+            append(controller.isProxyActive).append('|')
+            append(controller.isTailnetActive).append('|')
             append(priv.isMasked).append('|')
             append(controller.editableVLESSNodes).append('|')
             append(controller.editableTailscaleNode).append('|')
@@ -63,9 +65,9 @@ class MehoNodesRulesSection(
             addView(
                 MehoUiHelpers.iconButton(
                     ctx, theme, MehoIcon.GAUGE, 14f,
-                    if (controller.isConnected) theme.secondary else theme.secondaryDim,
+                    if (controller.isProxyActive) theme.secondary else theme.secondaryDim,
                     contentDesc = "Ping All VLESS Nodes",
-                    enabled = controller.isConnected
+                    enabled = controller.isProxyActive
                 ) {
                     if (proxyGroup != null) controller.testGroupDelays(proxyGroup) else controller.testAllNodes()
                 }
@@ -78,7 +80,11 @@ class MehoNodesRulesSection(
                 )
             )
         }
-        val proxySubtitle = proxyGroup?.now?.let { priv.text(it) }
+        val proxySubtitle = if (controller.isSplitTunnelActive) {
+            "Bypassed (Split Tunnel)"
+        } else {
+            proxyGroup?.now?.let { priv.text(it) }
+        }
         nodesContainer.addView(MehoUiHelpers.sectionHeader(ctx, theme, "VLESS · PROXY", proxySubtitle, vlessTrailing))
         nodesContainer.addView(theme.makeHairline(ctx))
 
@@ -101,7 +107,7 @@ class MehoNodesRulesSection(
         } else {
             for (node in controller.editableVLESSNodes) {
                 val live = liveMap[node.name]
-                val isSelected = proxyGroup?.now == node.name
+                val isSelected = controller.isProxyActive && proxyGroup?.now == node.name
                 val testing = node.name in controller.testingProxies
 
                 val row = LinearLayout(ctx).apply {
@@ -114,9 +120,9 @@ class MehoNodesRulesSection(
                     gravity = Gravity.CENTER_VERTICAL
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     setOnClickListener {
-                        if (controller.isConnected && proxyGroup != null && proxyGroup.selectable) {
+                        if (controller.isProxyActive && proxyGroup != null && proxyGroup.selectable) {
                             controller.selectProxy(proxyGroup.name, node.name)
-                        } else if (controller.isConnected) {
+                        } else if (controller.isProxyActive) {
                             controller.testDelay(node.name)
                         }
                     }
@@ -172,9 +178,9 @@ class MehoNodesRulesSection(
                 addView(
                     MehoUiHelpers.iconButton(
                         ctx, theme, MehoIcon.GAUGE, 14f,
-                        if (controller.isConnected) theme.secondary else theme.secondaryDim,
+                        if (controller.isTailnetActive) theme.secondary else theme.secondaryDim,
                         contentDesc = "Ping Tailscale",
-                        enabled = controller.isConnected
+                        enabled = controller.isTailnetActive
                     ) { controller.testDelay(ts.name) }
                 )
             }
@@ -198,7 +204,7 @@ class MehoNodesRulesSection(
                 setPadding(0, theme.dp(5f), 0, theme.dp(5f))
             }
             row.addView(MehoDotView(ctx, theme, 6f).apply {
-                setDotColor(if (controller.isConnected) theme.accent else theme.dotInactive)
+                setDotColor(if (controller.isTailnetActive) theme.accent else theme.dotInactive)
                 layoutParams = LinearLayout.LayoutParams(theme.dp(6f), theme.dp(6f)).apply {
                     marginEnd = theme.dp(8f)
                 }
@@ -215,8 +221,13 @@ class MehoNodesRulesSection(
                     ellipsize = TextUtils.TruncateAt.MIDDLE
                 })
                 addView(TextView(ctx).apply {
-                    val note = controller.tailscaleNote
-                        ?: if (controller.isConnected) "Connected inside single tunnel" else "Embedded tsnet ready"
+                    val note = when {
+                        controller.isConnected && !controller.isTailnetActive -> "Paused (Proxy Only · tsnet off)"
+                        controller.isTailnetActive && controller.tailscaleNote != null -> controller.tailscaleNote!!
+                        controller.isSplitTunnelActive -> "Split Tunnel (public traffic direct)"
+                        controller.isTailnetActive -> "Connected inside single tunnel"
+                        else -> "Embedded tsnet ready"
+                    }
                     text = priv.text(note)
                     MehoTheme.sp(this, 11f)
                     setTextColor(theme.secondary)
@@ -227,7 +238,7 @@ class MehoNodesRulesSection(
             row.addView(col)
 
             val members = tailnetGroup?.all.orEmpty()
-            if (members.size > 1) {
+            if (controller.isTailnetActive && members.size > 1) {
                 val activeMember = tailnetGroup?.now ?: ts.name
                 val routePicker = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -240,7 +251,7 @@ class MehoNodesRulesSection(
                         LinearLayout.LayoutParams(theme.dp(11f), theme.dp(11f)).apply { marginStart = theme.dp(2f) }
                     )
                     setOnClickListener {
-                        if (!controller.isConnected) return@setOnClickListener
+                        if (!controller.isTailnetActive) return@setOnClickListener
                         val opts = members.map { m ->
                             MehoPopoverOption(
                                 value = m,
@@ -257,7 +268,7 @@ class MehoNodesRulesSection(
                 row.addView(routePicker)
             }
 
-            row.addView(delayTextView(live?.delay ?: 0, testing))
+            row.addView(delayTextView(if (controller.isTailnetActive) (live?.delay ?: 0) else 0, testing))
             nodesContainer.addView(row)
         } else {
             val row = LinearLayout(ctx).apply {
@@ -280,12 +291,18 @@ class MehoNodesRulesSection(
 
     private fun renderRules(force: Boolean) {
         val sw = controller.ruleSwitches
-        val key = "$sw|${controller.geoIPSize}|${controller.isDownloadingGeo}"
+        val key = "$sw|${controller.geoIPSize}|${controller.geoSiteSize}|${controller.isDownloadingGeo}"
         if (!force && key == lastRulesKey) return
         lastRulesKey = key
 
         rulesContainer.removeAllViews()
-        val geoSub = controller.geoIPSize?.let { MehoFormat.bytes(it) } ?: "Missing"
+        val ipSz = controller.geoIPSize
+        val siteSz = controller.geoSiteSize
+        val geoSub = when {
+            ipSz != null && siteSz != null -> MehoFormat.bytes(ipSz + siteSz)
+            ipSz != null -> "${MehoFormat.bytes(ipSz)} (no geosite)"
+            else -> "Missing"
+        }
         val dlBtn = MehoUiHelpers.iconButton(
             ctx, theme, MehoIcon.DOWNLOAD, 14f,
             if (controller.isDownloadingGeo) theme.accent else theme.secondary,
@@ -365,13 +382,13 @@ class MehoNodesRulesSection(
         addRuleRow("LAN Direct", "192.168 / 10 / 172.16 / local", sw.lanDirect) {
             controller.applyRuleSwitches(sw.copy(lanDirect = it))
         }
-        addRuleRow("Apple & iCloud Direct", "Keep updates and iCloud off VPS", sw.appleDirect) {
+        addRuleRow("Apple & iCloud Direct", "GEOSITE apple/icloud + 17/8 (tv/news→PROXY)", sw.appleDirect) {
             controller.applyRuleSwitches(sw.copy(appleDirect = it))
         }
-        addRuleRow("China Apps Direct", "WeChat, XHS, Bilibili, Taobao, JD", sw.cnAppsDirect) {
+        addRuleRow("China Apps Direct", "WeChat, XHS, Steam, GEOSITE,cn", sw.cnAppsDirect) {
             controller.applyRuleSwitches(sw.copy(cnAppsDirect = it))
         }
-        addRuleRow("Overseas Fast Proxy", "Google, GitHub, X, AI → PROXY", sw.overseasFastProxy) {
+        addRuleRow("Overseas Fast Proxy", "GitHub, Google, GFW, !cn → PROXY", sw.overseasFastProxy) {
             controller.applyRuleSwitches(sw.copy(overseasFastProxy = it))
         }
         addRuleRow("Block Invalid Domains", "Reject .invalid, .example, single-label", sw.blockInvalidDomains) {

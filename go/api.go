@@ -62,6 +62,9 @@ type StatusPayload struct {
 	TailscaleProxies []string `json:"tailscaleProxies"`
 	TailscaleAuthURL string   `json:"tailscaleAuthUrl,omitempty"`
 	TailscaleNote    string   `json:"tailscaleNote,omitempty"`
+	ProxyEnabled     bool     `json:"proxyEnabled"`
+	TailnetEnabled   bool     `json:"tailnetEnabled"`
+	SplitTunnel      bool     `json:"splitTunnel"`
 	LastError        string   `json:"lastError,omitempty"`
 }
 
@@ -113,6 +116,9 @@ func handleStatus() string {
 	running := globalEngine.running
 	startedAt := globalEngine.startedAt
 	tsProxies := append([]string(nil), globalEngine.tailscaleProxies...)
+	proxyEnabled := globalEngine.proxyEnabled
+	tailnetEnabled := globalEngine.tailnetEnabled
+	splitTunnel := globalEngine.splitTunnel
 	lastErr := globalEngine.lastError
 	globalEngine.mu.Unlock()
 
@@ -140,6 +146,9 @@ func handleStatus() string {
 		TailscaleProxies: tsProxies,
 		TailscaleAuthURL: authURL,
 		TailscaleNote:    tsNote,
+		ProxyEnabled:     proxyEnabled,
+		TailnetEnabled:   tailnetEnabled,
+		SplitTunnel:      splitTunnel,
 		LastError:        lastErr,
 	})
 }
@@ -308,6 +317,12 @@ func handleDelay(proxyName, testURL string, timeoutMS int) string {
 }
 
 func handleMode(modeStr string) string {
+	globalEngine.mu.Lock()
+	split := globalEngine.running && globalEngine.splitTunnel
+	globalEngine.mu.Unlock()
+	if split {
+		return marshalError("routing mode applies only when Proxy is enabled")
+	}
 	mode, ok := tunnel.ModeMapping[strings.ToLower(strings.TrimSpace(modeStr))]
 	if !ok {
 		return marshalError("invalid mode: " + modeStr)

@@ -52,14 +52,14 @@ class MainActivity : Activity(), MehoWorkspaceView.Callbacks {
         workspace.render(forceAll = true)
 
         if (intent?.getBooleanExtra(EXTRA_AUTO_CONNECT, false) == true && !controller.isConnected) {
-            onToggleVpn()
+            connectWithPermissionCheck()
         }
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         if (intent?.getBooleanExtra(EXTRA_AUTO_CONNECT, false) == true && !controller.isConnected) {
-            onToggleVpn()
+            connectWithPermissionCheck()
         }
     }
 
@@ -79,11 +79,37 @@ class MainActivity : Activity(), MehoWorkspaceView.Callbacks {
         super.onStop()
     }
 
-    override fun onToggleVpn() {
-        if (controller.isConnected || controller.isTransitioning) {
+    override fun onToggleProxy() {
+        applyPlaneToggle(proxy = !controller.isProxyActive, tailnet = controller.isTailnetActive)
+    }
+
+    override fun onToggleTailnet() {
+        val nextTailnet = !controller.isTailnetActive
+        if (nextTailnet && controller.editableTailscaleNode == null) {
+            controller.errorBanner = "Configure Tailscale / Headscale first"
+            workspace.render()
+            return
+        }
+        applyPlaneToggle(proxy = controller.isProxyActive, tailnet = nextTailnet)
+    }
+
+    private fun applyPlaneToggle(proxy: Boolean, tailnet: Boolean) {
+        if (!proxy && !tailnet) {
+            controller.setPlaneState(proxy = false, tailnet = false)
             controller.stopVpnService()
             return
         }
+        if (controller.isTransitioning) return
+        controller.setPlaneState(proxy = proxy, tailnet = tailnet)
+        if (controller.isConnected) {
+            controller.reloadRunningPlanes()
+        } else {
+            connectWithPermissionCheck()
+        }
+    }
+
+    private fun connectWithPermissionCheck() {
+        controller.restoreLastActivePlanesIfNeeded()
         val prep = VpnService.prepare(this)
         if (prep != null) {
             vpnPrepStartedAtMs = SystemClock.elapsedRealtime()
